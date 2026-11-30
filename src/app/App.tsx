@@ -6,7 +6,6 @@ import { CommandPalette } from './CommandPalette';
 import { DepositModal } from './DepositModal';
 import { ThemeSync } from './ThemeSync';
 import { startMarketFeed } from './marketFeed';
-import { startScannerFeed } from './scannerFeed';
 import { startNewsFeed } from './newsFeed';
 import { startOnchainFeed } from './onchainFeed';
 import { startPriceAlerts } from './priceAlerts';
@@ -23,9 +22,10 @@ import { useThemeStore } from '@/stores/useThemeStore';
 import { useIsPhone } from '@/mobile/useIsPhone';
 import { MobileApp } from '@/mobile/MobileApp';
 import { PhonePreview } from '@/mobile/PhonePreview';
-import { DockHost } from '@/workspace/DockHost';
+import { WorkspaceHost } from '@/workspace/WorkspaceHost';
 import { startLinkSync } from '@/workspace/linkSync';
 import { startChartViewSync, startWorkspacePersistence } from '@/workspace/useWorkspaceStore';
+import { startChartRequests } from './chartRequest';
 import { TopBar } from './shell/TopBar';
 import { AppRail } from './shell/AppRail';
 import { TabStrip } from './shell/TabStrip';
@@ -36,7 +36,7 @@ import './app.css';
 import './shell/shell.css';
 
 // Docked apps render windows (their components load with the registry); plain pages load on demand.
-const OnchainPage = lazy(() => import('@/modules/onchain/OnchainPage').then((m) => ({ default: m.OnchainPage })));
+const DiscoveryPage = lazy(() => import('@/modules/discovery/DiscoveryPage').then((m) => ({ default: m.DiscoveryPage })));
 // Studio itself is a separate app (studio.html, which servers also answer at /studio); this is its download page.
 const StudioDownloadPage = lazy(() => import('@/modules/studio/StudioDownloadPage').then((m) => ({ default: m.StudioDownloadPage })));
 const AccountPage = lazy(() => import('@/modules/account/AccountPage').then((m) => ({ default: m.AccountPage })));
@@ -48,8 +48,8 @@ export function App() {
   useEffect(() => startWorkspacePersistence(), []);
   useEffect(() => startLinkSync(), []);
   useEffect(() => startChartViewSync(), []);
+  useEffect(() => startChartRequests(), []);
   useEffect(() => startMarketFeed(), []);
-  useEffect(() => startScannerFeed(), []);
   useEffect(() => startNewsFeed(), []);
   useEffect(() => startOnchainFeed(), []);
   useEffect(() => startPriceAlerts(), []);
@@ -94,11 +94,12 @@ function DesktopShell({ platform }: { platform: string }) {
               <Suspense fallback={<div className="win-empty">Loading…</div>}>
                 <Routes>
                   <Route path="/" element={<Navigate to="/terminal" replace />} />
-                  <Route path="/terminal" element={<DockHost scope="terminal" />} />
-                  <Route path="/discovery" element={<DockHost scope="discovery" />} />
-                  <Route path="/community" element={<DockHost scope="community" />} />
-                  <Route path="/otc" element={<DockHost scope="otc" />} />
-                  <Route path="/onchain" element={page(<OnchainPage />)} />
+                  <Route path="/terminal" element={<WorkspaceHost scope="terminal" />} />
+                  <Route path="/discovery" element={page(<DiscoveryPage />)} />
+                  <Route path="/community" element={<WorkspaceHost scope="community" />} />
+                  <Route path="/otc" element={<WorkspaceHost scope="otc" />} />
+                  {/* On-chain now lives in Discovery; old links (and searches) still land there. */}
+                  <Route path="/onchain" element={<OnchainRedirect />} />
                   <Route path="/account" element={page(<AccountPage />)} />
                   <Route path="/get-studio" element={page(<StudioDownloadPage />)} />
                   {/* Chart appearance moved onto the chart itself (right-click · F8). */}
@@ -126,4 +127,12 @@ function DesktopShell({ platform }: { platform: string }) {
       <ShortcutsSheet />
     </div>
   );
+}
+
+/** Old /onchain links: searches open in Discovery's explorer, everything else on its scanner. */
+function OnchainRedirect() {
+  const { search } = useLocation();
+  const q = new URLSearchParams(search);
+  const to = q.get('q') ? `/discovery?tab=explorer&${q.toString()}` : '/discovery';
+  return <Navigate to={to} replace />;
 }

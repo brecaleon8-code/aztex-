@@ -1,14 +1,15 @@
 import type { IJsonModel } from 'flexlayout-react';
 import { DEFAULT_CHART_INDICATORS } from '@/stores/useChartStore';
-import { makeWindow, model, split, stack } from './layoutModel';
-import type { Scope, WindowState } from './types';
+import { emptyDock, makeWindow, model, split, stack } from './layoutModel';
+import type { Scope, WindowState, WorkspaceKind } from './types';
+import type { BoardRect } from './boardGeometry';
 
 export interface Template {
   id: string;
   name: string;
   scope: Scope;
   hint: string;
-  build: () => { dock: IJsonModel; windows: Record<string, WindowState> };
+  build: () => { dock: IJsonModel; windows: Record<string, WindowState>; kind?: WorkspaceKind; board?: Record<string, BoardRect> };
 }
 
 const byId = (...ws: WindowState[]) => Object.fromEntries(ws.map((w) => [w.id, w]));
@@ -18,6 +19,13 @@ const byId = (...ws: WindowState[]) => Object.fromEntries(ws.map((w) => [w.id, w
  * a Monitor click retargets all four (as the terminal always behaved).
  */
 export const TEMPLATES: Template[] = [
+  {
+    id: 'tpl-board',
+    name: 'My board',
+    scope: 'terminal',
+    hint: 'A blank drawing board: put any window anywhere',
+    build: () => ({ dock: emptyDock(), windows: {}, kind: 'board', board: {} }),
+  },
   {
     id: 'tpl-monitoring',
     name: 'Monitoring',
@@ -101,22 +109,6 @@ export const TEMPLATES: Template[] = [
     },
   },
   {
-    id: 'tpl-discovery',
-    name: 'Discovery',
-    scope: 'discovery',
-    hint: 'Market share, comparison and scanner',
-    build: () => {
-      const search = makeWindow('search');
-      const share = makeWindow('marketShare');
-      const comparison = makeWindow('comparison');
-      const scanner = makeWindow('scanner');
-      return {
-        dock: model(split(100, split(58, stack(56, share, search), stack(44, comparison)), stack(42, scanner))),
-        windows: byId(search, share, comparison, scanner),
-      };
-    },
-  },
-  {
     id: 'tpl-community',
     name: 'Community',
     scope: 'community',
@@ -140,10 +132,9 @@ export const TEMPLATES: Template[] = [
   },
 ];
 
-/** The tabs a fresh profile starts with, first one active (the terminal keeps Trading one click away). */
+/** The tabs a fresh profile starts with, first one active: a blank board, then the ready-made layouts. */
 export const STARTER_TABS: Record<Scope, string[]> = {
-  terminal: ['tpl-monitoring', 'tpl-trading'],
-  discovery: ['tpl-discovery'],
+  terminal: ['tpl-board', 'tpl-monitoring', 'tpl-trading'],
   community: ['tpl-community'],
   otc: ['tpl-otc'],
 };
@@ -151,8 +142,7 @@ export const templateById = (id: string) => TEMPLATES.find((t) => t.id === id);
 export const templatesFor = (scope: Scope) => TEMPLATES.filter((t) => t.scope === scope);
 /** The layout each scope opens with (and falls back to when a saved read fails). */
 export const DEFAULT_TEMPLATE: Record<Scope, string> = {
-  terminal: 'tpl-monitoring',
-  discovery: 'tpl-discovery',
+  terminal: 'tpl-board',
   community: 'tpl-community',
   otc: 'tpl-otc',
 };

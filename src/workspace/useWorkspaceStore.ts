@@ -4,14 +4,16 @@ import { uid } from '@/lib/format';
 import { DEFAULT_CHART_INDICATORS, useChartStore } from '@/stores/useChartStore';
 import { useMarketStore } from '@/stores/useMarketStore';
 import type { ChartMode, IndicatorInstance } from '@/types';
-import { addTab, LINKABLE, makeWindow, reconcileWindows, remapIds, tabOf, withDockGlobal } from './layoutModel';
+import { addTab, emptyDock, LINKABLE, makeWindow, reconcileWindows, remapBoard, remapIds, tabOf, withDockGlobal } from './layoutModel';
+import { DEFAULT_SIZE, dockToBoard, frontZ, placeNew, snapMove, type BoardRect } from './boardGeometry';
+import { boardAreas } from './boardAreas';
 import { DEFAULT_TEMPLATE, STARTER_TABS, TEMPLATES, templateById } from './templates';
 import { LocalStorageLayoutRepository, PERSIST_VERSION, type LayoutRepository } from './repository';
 import { contextOf, sameContext, symbolOf, useLinkStore } from './useLinkStore';
 import { dockModels } from './dockModels';
-import type { LinkColor, PersistedWorkspaces, SavedLayout, Scope, WindowState, WindowType, Workspace } from './types';
+import type { LinkColor, PersistedWorkspaces, SavedLayout, Scope, WindowState, WindowType, Workspace, WorkspaceKind } from './types';
 
-export const SCOPES: Scope[] = ['terminal', 'discovery', 'community', 'otc'];
+export const SCOPES: Scope[] = ['terminal', 'community', 'otc'];
 
 /** A chart window's own look; the focused chart's lives in useChartStore while it has focus. */
 export interface ChartView {
@@ -43,11 +45,20 @@ interface WorkspaceState {
   moveWorkspace: (id: string, toIndex: number) => void;
 
   setDock: (id: string, dock: IJsonModel) => void;
-  addWindow: (type: WindowType, opts?: { scope?: Scope; linkGroup?: LinkColor | null; settings?: Record<string, unknown>; stackId?: string }) => string;
+  /** On a board, `at` drops the window there (board coordinates); otherwise it takes the first free spot. */
+  addWindow: (type: WindowType, opts?: { scope?: Scope; linkGroup?: LinkColor | null; settings?: Record<string, unknown>; stackId?: string; at?: { x: number; y: number } }) => string;
   closeWindow: (winId: string) => void;
   patchWindow: (winId: string, patch: { linkGroup?: LinkColor | null; settings?: Record<string, unknown> }) => void;
   focusWindow: (winId: string) => void;
   activateChart: (winId: string) => void;
+  /** Board: a window's new position and size (after a move or resize). */
+  setBoardRect: (winId: string, rect: Omit<BoardRect, 'z'>) => void;
+  /** Board: bring a window in front of the others. */
+  raiseWindow: (winId: string) => void;
+  /** Turns a tiled tab into a board with the same arrangement, laid out for an area of `size`. */
+  convertToBoard: (wsId: string, size: { w: number; h: number }) => void;
+  /** Fills an empty board with a layout's windows, arranged as that layout tiles in `size`. */
+  fillBoard: (wsId: string, layoutId: string, size: { w: number; h: number }) => void;
 
   saveLayout: (wsId?: string) => string;
   saveLayoutAs: (name: string, wsId?: string) => string;
@@ -57,9 +68,12 @@ interface WorkspaceState {
   loadLayout: (layoutId: string, wsId?: string) => void;
 }
 
+type Source = { name: string; scope: Scope; dock: IJsonModel; windows: Record<string, WindowState>; links?: Record<LinkColor, string>; kind?: WorkspaceKind; board?: Record<string, BoardRect> };
+
 /** Saved layouts first, then templates: what a tab can be opened from or reset to. */
-function sourceOf(id: string, layouts: SavedLayout[]): { name: string; scope: Scope; dock: IJsonModel; windows: Record<string, WindowState>; links?: Record<LinkColor, string> } | null {
+function sourceOf(id: string, layouts: SavedLayout[]): Source | null {
   const saved = layouts.find((l) => l.id === id);
+  if (saved?.kind === 'board') return { ...remapBoard(saved.windows, saved.board ?? {}), dock: emptyDock(), name: saved.name, scope: saved.scope, links: saved.links, kind: 'board' };
   if (saved) return { ...remapIds(saved.dock, saved.windows), name: saved.name, scope: saved.scope, links: saved.links };
   const t = templateById(id);
   return t ? { ...t.build(), name: t.name, scope: t.scope } : null;
@@ -68,7 +82,8 @@ function sourceOf(id: string, layouts: SavedLayout[]): { name: string; scope: Sc
 function fromSource(id: string, layouts: SavedLayout[], name?: string): Workspace | null {
   const src = sourceOf(id, layouts);
   if (!src) return null;
-  return { id: uid('ws_'), name: name ?? src.name, scope: src.scope, layoutId: id, dock: withDockGlobal(src.dock), windows: src.windows, rev: 0 };
+  const base = { id: uid('ws_'), name: name ?? src.name, scope: src.scope, layoutId: id, dock: withDockGlobal(src.dock), windows: src.windows, rev: 0 };
+  return src.kind === 'board' ? { ...base, kind: 'board', board: src.board ?? {} } : base;
 }
 
 const fromTemplate = (scope: Scope) => fromSource(DEFAULT_TEMPLATE[scope], [])!;
@@ -107,6 +122,12 @@ function initialState(p: PersistedWorkspaces | null) {
     saved = [mon, ...saved];
     savedActive.terminal = mon.id;
   }
+  // Tabs saved before the drawing board existed: add a blank board in front and open on it, once.
+  if (p?.upgradedFrom != null && p.upgradedFrom < 3 && saved.some((w) => w.scope === 'terminal') && !saved.some((w) => w.scope === 'terminal' && w.kind === 'board')) {
+    const board = fromSource('tpl-board', [])!;
+    saved = [board, ...saved];
+    savedActive.terminal = board.id;
+  }
   const { workspaces, active } = normalise(saved, savedActive);
   const terminal = workspaces.find((w) => w.id === active.terminal);
   return { workspaces, active, layouts: p?.layouts ?? [], focused: null, activeChart: firstChart(terminal) };
@@ -140,7 +161,14 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
   const snapshot = (ws: Workspace) => {
     flushChart();
     const cur = get().workspaces.find((w) => w.id === ws.id) ?? ws;
-    return { dock: structuredClone(cur.dock), windows: structuredClone(cur.windows), links: { ...useLinkStore.getState().groups } };
+    const base = { dock: structuredClone(cur.dock), windows: structuredClone(cur.windows), links: { ...useLinkStore.getState().groups } };
+    return cur.kind === 'board' ? { ...base, kind: 'board' as const, board: structuredClone(cur.board ?? {}) } : base;
+  };
+  /** After windows go away: the chart store moves to the next chart, focus drops if its window is gone. */
+  const dropMissing = () => {
+    const s = get();
+    if (s.activeChart && !findWin(s.activeChart)) set({ activeChart: firstChart(s.workspaces.find((w) => w.id === s.active.terminal)) });
+    if (s.focused && !findWin(s.focused)) set({ focused: null });
   };
 
   /** Makes another chart the terminal's focused chart: the outgoing look is saved, the incoming loaded. */
@@ -229,6 +257,16 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       const group = opts.linkGroup !== undefined ? opts.linkGroup : LINKABLE.has(type) && ctx.kind === 'group' ? ctx.color : null;
       const settings = { ...(type === 'chart' ? { tf: useMarketStore.getState().timeframe } : {}), ...(LINKABLE.has(type) && !group ? { symbol: useMarketStore.getState().selected } : {}), ...opts.settings };
       const win = makeWindow(type, group, settings);
+      if (ws.kind === 'board') {
+        const rects = ws.board ?? {};
+        const size = DEFAULT_SIZE[type];
+        const area = boardAreas.get(ws.id);
+        const pos = opts.at ? snapMove({ x: opts.at.x, y: opts.at.y, w: size.w, h: size.h }, []).box : placeNew(size, Object.values(rects), area);
+        const rect: BoardRect = { x: pos.x, y: pos.y, w: size.w, h: size.h, z: frontZ(rects) };
+        replaceWs(ws.id, (w) => ({ ...w, windows: { ...w.windows, [win.id]: win }, board: { ...(w.board ?? {}), [win.id]: rect } }));
+        get().focusWindow(win.id);
+        return win.id;
+      }
       replaceWs(ws.id, (w) => ({ ...w, windows: { ...w.windows, [win.id]: win } }));
       const m = dockModels.get(ws.id);
       // A new chart joins the current chart's stack as a tab (like a new chart tab); others go to the active stack.
@@ -246,6 +284,17 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
     closeWindow: (winId) => {
       const f = findWin(winId);
       if (!f) return;
+      if (f.ws.kind === 'board') {
+        replaceWs(f.ws.id, (w) => {
+          const windows = { ...w.windows };
+          const board = { ...(w.board ?? {}) };
+          delete windows[winId];
+          delete board[winId];
+          return { ...w, windows, board };
+        });
+        dropMissing();
+        return;
+      }
       const m = dockModels.get(f.ws.id);
       if (m) m.doAction(Actions.deleteTab(winId));
       else {
@@ -286,6 +335,46 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
         const chart = Object.values(ws.windows).find((w) => w.type === 'chart' && sameContext(contextOf(w), ctx));
         if (chart) get().activateChart(chart.id);
       }
+    },
+
+    setBoardRect: (winId, rect) => {
+      const f = findWin(winId);
+      if (!f || f.ws.kind !== 'board') return;
+      const cur = f.ws.board?.[winId];
+      if (cur && cur.x === rect.x && cur.y === rect.y && cur.w === rect.w && cur.h === rect.h) return;
+      replaceWs(f.ws.id, (w) => ({ ...w, board: { ...(w.board ?? {}), [winId]: { x: rect.x, y: rect.y, w: rect.w, h: rect.h, z: cur?.z ?? frontZ(w.board ?? {}) } } }));
+    },
+
+    raiseWindow: (winId) => {
+      const f = findWin(winId);
+      const rects = f?.ws.board;
+      if (!f || f.ws.kind !== 'board' || !rects?.[winId]) return;
+      const top = Math.max(...Object.values(rects).map((r) => r.z));
+      if (rects[winId].z === top && Object.values(rects).filter((r) => r.z === top).length === 1) return;
+      replaceWs(f.ws.id, (w) => ({ ...w, board: { ...(w.board ?? {}), [winId]: { ...rects[winId], z: top + 1 } } }));
+    },
+
+    convertToBoard: (wsId, size) => {
+      const ws = wsOf(wsId);
+      if (!ws || ws.kind === 'board') return;
+      const board = dockToBoard(ws.dock, size);
+      const windows = Object.fromEntries(Object.entries(ws.windows).filter(([id]) => board[id]));
+      replaceWs(ws.id, (w) => ({ ...w, kind: 'board', board, windows, dock: emptyDock(), rev: w.rev + 1 }));
+      dropMissing();
+    },
+
+    fillBoard: (wsId, layoutId, size) => {
+      const ws = wsOf(wsId);
+      if (!ws || ws.kind !== 'board') return;
+      const src = sourceOf(layoutId, get().layouts);
+      if (!src) return;
+      if (src.links) useLinkStore.getState().setGroups(src.links);
+      const area = { w: Math.max(size.w, 960), h: Math.max(size.h, 560) };
+      const board = src.kind === 'board' ? (src.board ?? {}) : dockToBoard(src.dock, area);
+      const windows = Object.fromEntries(Object.entries(src.windows).filter(([id]) => board[id]));
+      replaceWs(ws.id, (w) => ({ ...w, windows, board }));
+      const chart = firstChart(get().workspaces.find((w) => w.id === ws.id));
+      if (chart) get().activateChart(chart);
     },
 
     activateChart: (winId) => {
@@ -350,7 +439,16 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       if (!src) return;
       if (src.links) useLinkStore.getState().setGroups(src.links);
       const saved = get().layouts.find((l) => l.id === layoutId);
-      const next: Workspace = { ...ws, name: saved ? saved.name : ws.name, layoutId, dock: withDockGlobal(src.dock), windows: src.windows, rev: ws.rev + 1 };
+      const next: Workspace = {
+        ...ws,
+        name: saved ? saved.name : ws.name,
+        layoutId,
+        dock: withDockGlobal(src.dock),
+        windows: src.windows,
+        rev: ws.rev + 1,
+        kind: src.kind === 'board' ? 'board' : 'dock',
+        board: src.kind === 'board' ? (src.board ?? {}) : undefined,
+      };
       set((s) => ({ workspaces: s.workspaces.map((w) => (w.id === ws.id ? next : w)), activeChart: ws.scope === 'terminal' ? null : s.activeChart }));
       if (ws.scope === 'terminal') {
         const chart = firstChart(next);

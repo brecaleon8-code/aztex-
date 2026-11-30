@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { AppWindow, ChevronDown, CircleUserRound, Download, Keyboard, Plus, Search, Settings, SquareCode, Wallet } from 'lucide-react';
 import { Logo } from '../Logo';
@@ -13,36 +13,18 @@ import { usePositionStore, committedNotional, totalUnrealized } from '@/stores/u
 import { useCommunityStore } from '@/stores/useCommunityStore';
 import { useThemeStore, type Platform, type Theme } from '@/stores/useThemeStore';
 import { toast } from '@/stores/useToastStore';
-import { FEE_TIERS, fmtRate } from '@/lib/account/fees';
-import { fmtSigned, fmtTime, fmtUsd } from '@/lib/format';
+import { FEE_TIERS } from '@/lib/account/fees';
+import { fmtSigned, fmtUsd } from '@/lib/format';
 import { Segmented } from '@/components/ui/Segmented';
 import { ACCOUNT_NAV } from './nav';
 import { UniversalSearch } from './UniversalSearch';
-
-/** Closes a popover on an outside press or Esc (Esc consumed, so a maximized window stays). */
-function useDismiss(open: boolean, close: () => void) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && close();
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      close();
-    };
-    document.addEventListener('pointerdown', down);
-    window.addEventListener('keydown', key, true);
-    return () => {
-      document.removeEventListener('pointerdown', down);
-      window.removeEventListener('keydown', key, true);
-    };
-  }, [open, close]);
-  return ref;
-}
+import { NotificationBell } from './NotificationBell';
+import { useDismiss } from './useDismiss';
 
 /**
- * 40px top bar: logo mark, one universal search / command field, then the UTC clock, fee tier, a
+ * 40px top bar: logo mark, one universal search / command field, then the notification bell, a
  * compact wallet (deposit / withdraw in its menu) and the profile menu (theme, layout, account).
+ * The fee tier lives on the Account page; the time is in the status row along the bottom.
  */
 export function TopBar() {
   return (
@@ -56,33 +38,10 @@ export function TopBar() {
         <kbd>{MOD_KEY}</kbd>
       </button>
       <span className="spacer" />
-      <Clock />
-      <TierChip />
+      <NotificationBell />
       <WalletMenu />
       <ProfileMenu />
     </header>
-  );
-}
-
-function Clock() {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  return (
-    <span className="st-clock mono" title="UTC" data-testid="clock">
-      {fmtTime(now)} <span className="faint">UTC</span>
-    </span>
-  );
-}
-
-function TierChip() {
-  const tier = useFeeStore((s) => s.tier);
-  return (
-    <NavLink to="/account" className={`tier-chip ${tier}`} title="Fee tier: maker / taker. Redeem a partner code on the Account page." data-testid="tier-chip">
-      {FEE_TIERS[tier].label} · {fmtRate(FEE_TIERS[tier].maker)} / {fmtRate(FEE_TIERS[tier].taker)}
-    </NavLink>
   );
 }
 

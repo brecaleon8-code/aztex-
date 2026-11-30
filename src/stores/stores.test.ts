@@ -1,5 +1,4 @@
 import { useChartStore } from './useChartStore';
-import { matchAlerts } from './useDiscoveryStore';
 import { useOtcStore } from './useOtcStore';
 import { useMarketStore } from './useMarketStore';
 import { usePositionStore } from './usePositionStore';
@@ -9,18 +8,7 @@ import { closePosition, flattenAll, onPrices, placeOrder, CLOSE_ANIM_MS } from '
 import { useFeeStore } from './useFeeStore';
 import { FEE_TIERS } from '@/lib/account/fees';
 const TAKER = FEE_TIERS.standard.taker;
-import type { ScannerEvent } from '@/types';
 
-
-describe('scanner alert matching', () => {
-  const e: ScannerEvent = { id: '1', symbol: 'ETH', network: 'Base', type: 'whale_move', amount: 1, usd: 12_000_000, from: 'a', to: 'b', time: 0, flagged: false, txHash: 'x' };
-  it('matches tracked patterns and USD threshold rules', () => {
-    expect(matchAlerts(e, [{ id: 't', symbol: 'ETH', network: 'Base', type: 'whale_move', sourceEventId: '0' }], [])).toHaveLength(1);
-    expect(matchAlerts(e, [], [{ id: 'r', symbol: 'ETH', thresholdUsd: 10_000_000 }])).toHaveLength(1);
-    expect(matchAlerts(e, [], [{ id: 'r', symbol: 'ETH', thresholdUsd: 20_000_000 }])).toHaveLength(0);
-    expect(matchAlerts(e, [{ id: 't', symbol: 'ETH', network: 'Arbitrum', type: 'whale_move', sourceEventId: '0' }], [])).toHaveLength(0);
-  });
-});
 
 describe('OTC quote expiry', () => {
   it('accepts a live quote into the blotter and refuses an expired one', () => {

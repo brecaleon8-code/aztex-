@@ -1,6 +1,10 @@
 import { useOnchainStore } from '@/stores/useOnchainStore';
 import { useMarketStore } from '@/stores/useMarketStore';
-import { toast } from '@/stores/useToastStore';
+import { useScannerStore } from '@/stores/useScannerStore';
+import { transferHref, useNotificationStore } from '@/stores/useNotificationStore';
+import { matchesFilter } from '@/lib/onchain/scanFilter';
+import { snapTransfer, transferNotice } from '@/lib/onchain/notice';
+import type { ClassifiedTransfer } from '@/lib/onchain/flows';
 import { classifyTransfer } from '@/lib/onchain/flows';
 import { matchActivity, matchFee, matchTransfer, recordActivity, tokenKey, type AlertHit } from '@/lib/onchain/alerts';
 import { FEE_NETWORKS, simBurst, simFee, simLabels, simTransfer } from '@/lib/onchain/sim';
@@ -8,8 +12,9 @@ import type { ChainTransfer, FeeSample } from '@/lib/onchain/types';
 import { uid } from '@/lib/format';
 
 /**
- * Simulated on-chain stream (large transfers, fees) wired to the alert engine. Runs app-wide so
- * alerts fire on any page. Production replaces the generators with an indexer / mempool socket
+ * Simulated on-chain stream (large transfers, fees) wired to the alert engine and the bell. Runs
+ * app-wide, so a transfer matching your notification filter (or an alert rule) lands in the bell on
+ * any page; clicking it opens that transfer in Discovery's scanner. Production replaces the generators with an indexer / mempool socket
  * pushing the same ChainTransfer / FeeSample shapes.
  */
 export function startOnchainFeed(): () => void {
@@ -23,8 +28,14 @@ export function startOnchainFeed(): () => void {
     st().addTransfers(ts);
     if (quiet) return;
     const hits: AlertHit[] = [];
+    const notified = new Set<string>();
+    const notify = useScannerStore.getState().notify;
     let activity = st().activity;
     for (const t of ts) {
+      if (notify.enabled && matchesFilter(t, notify)) {
+        useNotificationStore.getState().add({ kind: 'transfer', ...transferNotice(t), time: t.time, href: transferHref(t.id), transfer: snapTransfer(t) });
+        notified.add(t.hash);
+      }
       for (const r of st().rules) {
         const h = matchTransfer(r, t);
         if (h) hits.push({ ...h, id: uid('oah_'), ruleId: r.id });
@@ -37,7 +48,7 @@ export function startOnchainFeed(): () => void {
       }
     }
     st().setActivity(activity);
-    report(hits);
+    report(hits, ts, notified);
   };
 
   const sampleFees = (now = Date.now(), quiet = false) => {
@@ -56,10 +67,16 @@ export function startOnchainFeed(): () => void {
     report(hits);
   };
 
-  const report = (hits: AlertHit[]) => {
+  /** Rule hits go to the alert log and the bell (once per transfer, even if a filter matched it too). */
+  const report = (hits: AlertHit[], ts: ClassifiedTransfer[] = [], notified = new Set<string>()) => {
     if (!hits.length) return;
     st().addHits(hits);
-    for (const h of hits.slice(0, 3)) toast({ kind: 'info', title: `On-chain alert · ${h.title}`, detail: h.detail });
+    for (const h of hits) {
+      if (h.hash && notified.has(h.hash)) continue;
+      if (h.hash) notified.add(h.hash);
+      const t = h.hash ? ts.find((x) => x.hash === h.hash) : undefined;
+      useNotificationStore.getState().add({ kind: t ? 'transfer' : 'onchain', title: h.title, detail: h.detail, time: h.time, href: t ? transferHref(t.id) : '/discovery?tab=explorer', transfer: t ? snapTransfer(t) : undefined });
+    }
   };
 
   // Seed: an hour of history and a few minutes of fees, without firing alerts.

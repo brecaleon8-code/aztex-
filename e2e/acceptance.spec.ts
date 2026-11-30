@@ -16,12 +16,17 @@ async function toTrading(page: Page) {
   await expect(page.getByTestId('ticket')).toBeVisible();
 }
 
-async function freshTerminal(page: Page, tab: 'Trading' | 'Monitoring' = 'Trading') {
+/** A fresh profile opens on a blank board ("My board"); tests then pick the tab they work on. */
+async function freshTerminal(page: Page, tab: 'Trading' | 'Monitoring' | 'My board' = 'Trading') {
   await page.goto('/terminal');
   await page.evaluate(() => localStorage.clear());
   await page.goto('/terminal');
-  await expect(page.getByTestId('price-chart')).toBeVisible();
+  await expect(page.getByTestId('board-empty')).toBeVisible();
   if (tab === 'Trading') await toTrading(page);
+  if (tab === 'Monitoring') {
+    await page.locator('[data-testid="ws-tab"][data-name="Monitoring"]').click();
+    await expect(page.getByTestId('price-chart')).toBeVisible();
+  }
   if (test.info().project.metadata?.theme === 'light') await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 }
 
@@ -179,26 +184,41 @@ test('order flow: tape prints, flow stats, depth + heatmap views, volume profile
   await expect(page.getByTestId('algo-row')).toContainText('cancelled');
 });
 
-test('Phase 2 — discovery: search, comparison, scanner alerts', async ({ page }) => {
+test('Discovery: one scanner filtered by asset, activity and size; rows open for details; markets', async ({ page }) => {
   await page.goto('/discovery');
   await page.evaluate(() => localStorage.clear());
   await page.goto('/discovery');
-  // Discovery is a docked workspace too: Currency search is a tab beside Market share.
-  await winTab(page, 'Currency search').click();
-  await page.getByTestId('currency-search').fill('dog');
-  await page.getByTestId('search-result-DOGE').click();
-  await winTab(page, 'Market share').click();
-  await expect(page.locator('[data-share-row="DOGE"]')).toHaveClass(/selected/);
+  await expect(page.getByTestId('rail-discovery')).toHaveClass(/active/);
+  const rows = page.getByTestId('scan-row');
+  await expect(rows.first()).toBeVisible();
+  const attr = (a: string) => rows.evaluateAll((els, k) => [...new Set(els.map((e) => e.getAttribute(k)))], a);
+
+  // Assets: BTC only (wrapped BTC counts as BTC).
+  await page.getByTestId('scan-size').selectOption('100000');
+  await page.getByTestId('scan-asset-BTC').click();
+  await expect(page.getByTestId('scanner')).toContainText('BTC activity of $100K or more');
+  await expect.poll(() => attr('data-asset')).toEqual(['BTC']);
+  // Activity: withdrawals from exchanges, any asset.
+  await page.getByTestId('scan-asset-all').click();
+  await page.getByTestId('scan-act-withdrawals').click();
+  await expect(page.getByTestId('scanner')).toContainText('Any asset exchange withdrawals of $100K or more');
+  await expect.poll(async () => (await attr('data-kind')).every((k) => k === 'exchange_outflow')).toBe(true);
+  await page.getByTestId('scan-act-all').click();
+
+  // One line per transfer; click for what the chain shows and what it is often read as.
+  await rows.first().locator('.sc-line').click();
+  await expect(rows.first().getByTestId('scan-detail')).toContainText('On-chain');
+  // Filters are remembered.
+  await page.getByTestId('scan-asset-ETH').click();
+  await page.reload();
+  await expect(page.getByTestId('scan-asset-ETH')).toHaveAttribute('aria-pressed', 'true');
+
+  // Markets: dominance and relative performance.
+  await page.getByRole('group', { name: 'Discovery section' }).getByRole('button', { name: 'Markets' }).click();
+  await expect(page).toHaveURL(/tab=markets/);
   await page.getByTestId('compare-AVAX').click();
   await expect(page.getByTestId('compare-AVAX')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('comparison').locator('.recharts-line')).toHaveCount(4);
-  const rows = await page.getByTestId('scanner-row').count();
-  expect(rows).toBeGreaterThan(5);
-  await page.getByTestId('alert-threshold').fill('1');
-  await page.getByTestId('add-alert').click();
-  await expect(page.getByTestId('alert-rule')).toHaveCount(1);
-  await page.reload();
-  await expect(page.getByTestId('alert-rule')).toHaveCount(1); // persisted
 });
 
 test('Phase 3 — community: exchange a trade via chat, forum trade chip', async ({ page }) => {
@@ -491,7 +511,7 @@ test.describe('Docked workspace', () => {
     // Reset goes back to the saved layout; the templates open as new tabs without errors.
     await page.getByTestId('ws-new').click();
     await page.getByTestId('open-tpl-research').click();
-    await expect(page.getByTestId('ws-tab')).toHaveCount(3); // Monitoring, Desk A, Research
+    await expect(page.getByTestId('ws-tab')).toHaveCount(4); // My board, Monitoring, Desk A, Research
     await expect(page.getByTestId('win-comparison')).toBeVisible();
     await expect(page.getByTestId('win-news')).toBeVisible();
     await page.getByTestId('ws-new').click();
@@ -499,12 +519,14 @@ test.describe('Docked workspace', () => {
     await expect(page.getByTestId('win-blotter')).toBeVisible();
     await expect(page.getByTestId('win-monitor')).toBeVisible();
     // Ctrl+1…9 switch tabs.
-    await page.keyboard.press('Control+Digit2');
-    await expect(page.getByTestId('layout-name')).toHaveText('Desk A');
     await page.keyboard.press('Control+Digit3');
+    await expect(page.getByTestId('layout-name')).toHaveText('Desk A');
+    await page.keyboard.press('Control+Digit4');
     await expect(page.getByTestId('layout-name')).toHaveText('Research');
-    await page.keyboard.press('Control+Digit1');
+    await page.keyboard.press('Control+Digit2');
     await expect(page.getByTestId('layout-name')).toHaveText('Monitoring');
+    await page.keyboard.press('Control+Digit1');
+    await expect(page.getByTestId('layout-name')).toHaveText('My board');
     expect(errors).toEqual([]);
     await expect(page.locator('.err-inline, .err-page')).toHaveCount(0);
   });
@@ -609,6 +631,107 @@ test.describe('Docked workspace', () => {
   });
 });
 
+test.describe('Docked workspace — drawing board', () => {
+  const win = (page: Page, type: string) => page.locator(`[data-testid="board-window"][data-type="${type}"]`);
+  const box = (page: Page, type: string) =>
+    win(page, type).evaluate((e: HTMLElement) => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), w: parseFloat(e.style.width), h: parseFloat(e.style.height), z: Number(e.style.zIndex) }));
+
+  test('a plain board: add windows from the library, drag them anywhere, resize, and they stay where you put them', async ({ page }) => {
+    await freshTerminal(page, 'My board');
+    await expect(page.getByTestId('board-empty')).toContainText('Your board is empty');
+    // One click: a chart in the first free spot.
+    await page.getByTestId('be-add-chart').click();
+    await expect(win(page, 'chart').getByTestId('price-chart')).toBeVisible();
+
+    // Drag a monitor in from the library and drop it under the cursor.
+    await page.getByTestId('board-library-toggle').click();
+    const vp = (await page.getByTestId('board-viewport').boundingBox())!;
+    const card = (await page.getByTestId('lib-monitor').boundingBox())!;
+    await page.mouse.move(card.x + 40, card.y + 16);
+    await page.mouse.down();
+    await page.mouse.move(card.x + 200, card.y + 60, { steps: 4 });
+    await page.mouse.move(vp.x + 1000, vp.y + 300, { steps: 8 });
+    await expect(page.getByTestId('board-ghost')).toBeVisible();
+    await page.mouse.up();
+    await expect(win(page, 'monitor')).toBeVisible();
+    await page.getByTestId('board-library-toggle').click();
+    const m0 = await box(page, 'monitor');
+    expect(Math.abs(m0.x + m0.w / 2 - 1000)).toBeLessThan(10);
+
+    // Move the chart by its header: it follows, on the 8px grid, and the grid shows while dragging.
+    const head = (await win(page, 'chart').getByTestId('bw-head').boundingBox())!;
+    const c0 = await box(page, 'chart');
+    await page.mouse.move(head.x + 120, head.y + 14);
+    await page.mouse.down();
+    await page.mouse.move(head.x + 190, head.y + 113, { steps: 8 });
+    await expect(page.locator('.board-canvas.show-grid')).toHaveCount(1);
+    await page.mouse.up();
+    await expect(page.locator('.board-canvas.show-grid')).toHaveCount(0);
+    const c1 = await box(page, 'chart');
+    expect(c1.x - c0.x).toBeGreaterThan(60);
+    expect(c1.y - c0.y).toBeGreaterThan(90);
+    expect(c1.x % 8).toBe(0);
+    expect(c1.y % 8).toBe(0);
+
+    // Resize from the bottom-right corner.
+    const se = (await win(page, 'chart').getByTestId('bw-resize-se').boundingBox())!;
+    await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(se.x - 120, se.y - 80, { steps: 6 });
+    await page.mouse.up();
+    const c2 = await box(page, 'chart');
+    expect(c2.w).toBeLessThan(c1.w - 100);
+    expect(c2.h).toBeLessThan(c1.h - 60);
+    expect(c2.x).toBe(c1.x);
+
+    // Clicking a window brings it to the front.
+    await win(page, 'monitor').getByTestId('bw-head').click({ position: { x: 150, y: 14 } });
+    expect((await box(page, 'monitor')).z).toBeGreaterThan((await box(page, 'chart')).z);
+
+    // Everything stays exactly where it was put.
+    await page.reload();
+    await expect(win(page, 'chart').getByTestId('price-chart')).toBeVisible();
+    expect(await box(page, 'chart')).toMatchObject({ x: c2.x, y: c2.y, w: c2.w, h: c2.h });
+    expect((await box(page, 'monitor')).x).toBe(m0.x);
+
+    // Maximize fills the board; Esc restores. Closing removes the window.
+    await win(page, 'chart').getByTestId('win-maximize').click();
+    const vp2 = (await page.getByTestId('board-viewport').boundingBox())!;
+    await expect.poll(async () => (await win(page, 'chart').boundingBox())!.width).toBeGreaterThan(vp2.width - 4);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await box(page, 'chart')).w).toBe(c2.w);
+    await win(page, 'monitor').getByTestId('bw-close').click();
+    await expect(win(page, 'monitor')).toHaveCount(0);
+    await expect(page.getByTestId('layout-dirty')).toBeVisible();
+  });
+
+  test('start a board from a layout, or turn a tiled layout into a board; save it and reopen it', async ({ page }) => {
+    await freshTerminal(page, 'My board');
+    await page.getByTestId('be-start-tpl-monitoring').click();
+    await expect(page.getByTestId('board-window')).toHaveCount(5);
+    await expect(win(page, 'chart').getByTestId('chart-mode')).toHaveValue('area');
+
+    // Trading is tiled; turn it into a board with the same windows. The ticket still trades.
+    await toTrading(page);
+    await expect(page.getByTestId('dock')).toBeVisible();
+    await page.getByTestId('layout-menu').click();
+    await page.getByTestId('layout-convert').click();
+    await expect(page.getByTestId('board')).toBeVisible();
+    await expect(page.getByTestId('board-window')).toHaveCount(5);
+    await expect(page.getByTestId('ticket')).toBeVisible();
+
+    // Save it as a layout; a new tab from it is the same board.
+    await page.getByTestId('layout-menu').click();
+    await page.getByTestId('layout-save-as').click();
+    await page.getByTestId('layout-name-input').fill('My desk');
+    await page.getByTestId('layout-name-ok').click();
+    await page.getByTestId('ws-new').click();
+    await page.getByTestId('open-layout-My desk').click();
+    await expect(page.locator('[data-testid="ws-tab"][data-name="My desk 2"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('board-window')).toHaveCount(5);
+  });
+});
+
 test('pro polish: command palette, sparklines, risk panel, countdown, resting-order markers, R multiple', async ({ page }) => {
   await freshTerminal(page);
   await expect(page.getByTestId('price-chart')).toBeVisible();
@@ -681,6 +804,9 @@ test.describe('Account features', () => {
   test('Partner codes: issue → redeem → lower fees; typos and reuse rejected; revoke resets tier', async ({ page }) => {
     await page.goto('/account');
     await expect(page.getByTestId('current-tier')).toHaveText('Standard');
+    // The internal partner console is folded away at the bottom of the page.
+    await expect(page.getByTestId('issue-partner')).toBeHidden();
+    await page.getByTestId('partner-console-toggle').click();
     await page.getByTestId('issue-partner').fill('Meridian Liquidity');
     await page.getByTestId('issue-code').click();
     const code = (await page.getByTestId('fresh-code').locator('.mono').innerText()).trim();
@@ -705,6 +831,7 @@ test.describe('Account features', () => {
     // Revoking the applied code drops the account back to Standard.
     await page.getByTestId('account-menu').click();
     await page.getByTestId('menu-account').click();
+    await page.getByTestId('partner-console-toggle').click();
     await page.getByTestId('registry-row').filter({ hasText: code }).getByRole('button', { name: 'Revoke' }).click();
     await expect(page.getByTestId('current-tier')).toHaveText('Standard');
   });
@@ -892,11 +1019,11 @@ test.describe('Charts & execution', () => {
   });
 });
 
-test.describe('On-chain', () => {
+test.describe('Discovery · explorer and notifications', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/onchain');
+    await page.goto('/discovery?tab=explorer');
     await page.evaluate(() => localStorage.clear());
-    await page.goto('/onchain');
+    await page.goto('/discovery?tab=explorer');
   });
 
   test('multi-chain search: wallet, token concentration, block, transaction; labels and watch rules', async ({ page }) => {
@@ -921,51 +1048,75 @@ test.describe('On-chain', () => {
     await expect(page.getByTestId('oc-rule')).toHaveCount(1);
     await expect(page.getByTestId('oc-rules')).toContainText('Desk hot wallet');
 
-    // Token: supply, holder concentration, unusual-activity alert.
+    // Token: supply, holder concentration, unusual-activity alert. (Old /onchain links still land here.)
     await page.goto('/onchain?q=USDT&net=ethereum');
+    await expect(page).toHaveURL(/\/discovery\?tab=explorer&q=USDT&net=ethereum/);
     await expect(page.getByTestId('oc-token')).toContainText('Tether USD');
     await expect(page.getByTestId('oc-concentration')).toContainText('Top 10 hold');
     await page.getByTestId('oc-watch-token').click();
     await expect(page.getByTestId('oc-rule')).toHaveCount(2);
 
     // Block: step to the next height.
-    await page.goto('/onchain');
+    await page.goto('/discovery?tab=explorer');
     await page.getByTestId('oc-example').filter({ hasText: 'Bitcoin block' }).click();
     const h = Number((await page.getByTestId('oc-block-height').innerText()).replace(/,/g, ''));
     await page.getByRole('button', { name: 'Next block' }).click();
     await expect(page.getByTestId('oc-block-height')).toHaveText((h + 1).toLocaleString('en-US'));
 
     // Transaction (examples show while the search box is empty).
-    await page.goto('/onchain');
+    await page.goto('/discovery?tab=explorer');
     await page.getByTestId('oc-example').filter({ hasText: 'Ethereum transaction' }).click();
     await expect(page.getByTestId('oc-tx')).toContainText(/Success|Failed|Pending/);
     await expect(page.getByTestId('oc-tx')).toContainText('Etherscan');
-  });
 
-  test('whale & exchange flows separate observed from inferred; alerts fire app-wide', async ({ page }) => {
-    await expect(page.getByTestId('oc-flow-row').first()).toBeVisible();
-    await expect(page.getByTestId('oc-flow-summary')).toContainText('Net to exchanges');
-    await page.getByRole('group', { name: 'Flow type' }).getByRole('button', { name: 'Exchange in' }).click();
-    const kinds = await page.getByTestId('oc-flow-row').locator('.oc-kind-chip').allInnerTexts();
-    expect(kinds.length).toBeGreaterThan(0);
-    expect(new Set(kinds)).toEqual(new Set(['Exchange inflow']));
-    await expect(page.getByTestId('oc-flow-row').first().locator('.oc-inferred')).toContainText('not a sale');
-    await expect(page.getByTestId('oc-netflow')).toContainText('Inflow to exchanges');
+    // Advanced alerts: a broad large-transfer rule fires from the live stream; network fees alongside.
     await expect(page.getByTestId('oc-fee-row')).toHaveCount(8);
-
-    // A broad large-transfer rule triggers from the live stream.
     await page.getByTestId('oc-rule-min').selectOption('100000');
     await page.getByTestId('oc-add-rule').click();
     await expect(page.getByTestId('oc-hit').first()).toBeVisible({ timeout: 15000 });
-    // …and keeps firing on other pages, counted on the nav tab.
-    await page.getByTestId('rail-terminal').click();
-    await expect(page.getByTestId('onchain-unseen')).toBeVisible({ timeout: 15000 });
-
-    // Live mode switches the search source and says what stays simulated.
-    await page.getByRole('link', { name: /On-chain/ }).click();
+    // Live mode switches the search source and says so.
     await page.getByRole('group', { name: 'Data source' }).getByRole('button', { name: /Live RPC/ }).click();
     await expect(page.getByTestId('oc-mode-badge')).toContainText('live public RPC');
     await page.getByRole('group', { name: 'Data source' }).getByRole('button', { name: 'Simulated' }).click();
+  });
+
+  test('notifications: choose what notifies you; the bell counts it on any page; clicking opens that transfer', async ({ page }) => {
+    // The top bar has the bell where the clock and fee tier were.
+    await expect(page.getByTestId('topbar').getByTestId('clock')).toHaveCount(0);
+    await expect(page.getByTestId('topbar').getByTestId('tier-chip')).toHaveCount(0);
+    await expect(page.getByTestId('bell')).toBeVisible();
+
+    // Scanner tab: what notifies you, independent of what the list shows.
+    await page.getByRole('group', { name: 'Discovery section' }).getByRole('button', { name: 'Scanner' }).click();
+    const summary = page.getByTestId('notify-summary');
+    await expect(summary).toHaveText('Any asset exchange deposits and exchange withdrawals of $10M or more');
+    await page.getByTestId('notify-asset-BTC').click();
+    await page.getByTestId('notify-asset-ETH').click();
+    await page.getByTestId('notify-act-all').click();
+    await page.getByTestId('notify-size').selectOption('100000');
+    await expect(summary).toHaveText('BTC and ETH activity of $100K or more');
+
+    // Somewhere else entirely: a matching transfer rings the bell.
+    await page.getByTestId('rail-terminal').click();
+    await expect(page.getByTestId('bell-count')).toBeVisible({ timeout: 30000 });
+    await page.getByTestId('bell').click();
+    const item = page.getByTestId('bell-item').first();
+    const title = (await item.locator('.bell-title').innerText()).trim();
+    expect(title).toMatch(/ (BTC|ETH|WBTC|WETH) /);
+    await item.click();
+    // …and clicking it opens that transfer, highlighted in the scanner.
+    await expect(page).toHaveURL(/\/discovery\?transfer=/);
+    await expect(page.getByTestId('ft-title')).toHaveText(title);
+    await expect(page.locator('[data-testid="scan-row"].focus')).toHaveCount(1);
+    await expect(page.locator('[data-testid="scan-row"].focus').getByTestId('scan-detail')).toBeVisible();
+
+    // Turn notifications off, mark everything read: the badge goes.
+    await page.getByTestId('notify-enabled').uncheck();
+    await expect(summary).toHaveText('Notifications are off.');
+    await page.getByTestId('bell').click();
+    if (await page.getByTestId('bell-read-all').isVisible()) await page.getByTestId('bell-read-all').click();
+    await expect(page.getByTestId('bell-count')).toHaveCount(0);
+    await expect(page.getByTestId('bell-item').first()).not.toHaveClass(/unread/);
   });
 });
 
@@ -1139,8 +1290,8 @@ test.describe('Chart windows, layouts & apps', () => {
   test('Studio is a separate installable app (F4) that shares its library with the terminal live', async ({ page }) => {
     await freshTerminal(page);
     // The app rail: icons only, labels as names and tooltips; Account is an icon in the top bar.
-    await expect(page.getByTestId('app-rail').getByRole('link')).toHaveCount(6);
-    for (const name of ['Terminal', 'Data & Discovery', 'On-chain', 'Community', 'OTC Desk', 'Account'])
+    await expect(page.getByTestId('app-rail').getByRole('link')).toHaveCount(5);
+    for (const name of ['Terminal', 'Discovery', 'Community', 'OTC Desk', 'Account'])
       await expect(page.getByTestId('app-rail').getByRole('link', { name, exact: true })).toHaveText('');
     await expect(page.getByTestId('account-menu')).toHaveText('');
 
@@ -1303,9 +1454,9 @@ test.describe('TradingView-style chart tools', () => {
   test('apps in the rail; profile menu with density, System/Dark/Light; new chart window', async ({ page }) => {
     await freshTerminal(page);
     const rail = page.getByTestId('app-rail');
-    await rail.getByTestId('rail-onchain').click();
-    await expect(page).toHaveURL(/\/onchain$/);
-    await expect(rail.getByTestId('rail-onchain')).toHaveClass(/active/);
+    await rail.getByTestId('rail-discovery').click();
+    await expect(page).toHaveURL(/\/discovery$/);
+    await expect(rail.getByTestId('rail-discovery')).toHaveClass(/active/);
     await rail.getByTestId('rail-terminal').click();
 
     await page.getByTestId('account-menu').click();
@@ -1510,8 +1661,7 @@ test.describe('Phone app', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     for (const [name, url] of [
-      ['Markets & discovery', /\/discovery$/],
-      ['On-chain', /\/onchain$/],
+      ['Discovery · scanner & on-chain', /\/discovery$/],
       ['OTC desk', /\/otc$/],
     ] as const) {
       await page.getByRole('button', { name }).tap();

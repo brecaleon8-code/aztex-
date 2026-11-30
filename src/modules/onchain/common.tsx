@@ -26,7 +26,8 @@ export function usePrices(): Record<string, number> {
   return out;
 }
 
-export const searchHref = (q: string, net?: NetworkId | null) => `/onchain?q=${encodeURIComponent(q)}${net ? `&net=${net}` : ''}`;
+/** Opens a search in Discovery's explorer. */
+export const searchHref = (q: string, net?: NetworkId | null) => `/discovery?tab=explorer&q=${encodeURIComponent(q)}${net ? `&net=${net}` : ''}`;
 
 export function fmtUsdShort(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return '—';

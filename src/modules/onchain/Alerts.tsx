@@ -43,7 +43,7 @@ export function OnchainAlerts() {
     markSeen();
   }, [hits.length, markSeen]);
   return (
-    <Panel title="On-chain alerts" sub={`${rules.filter((r) => r.enabled).length} active`} testId="oc-alerts">
+    <Panel title="Advanced alerts" sub={`watched wallets, large transfers, fee spikes, unusual activity · ${rules.filter((r) => r.enabled).length} active`} testId="oc-alerts">
       <RuleBuilder />
       <div className="oc-sub">Rules</div>
       <div className="oc-rules" data-testid="oc-rules">

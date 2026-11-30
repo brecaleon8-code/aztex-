@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { BadgePercent, Check, Copy, Plus, ShieldCheck, Ban, KeyRound, ArrowRightLeft } from 'lucide-react';
-import { Panel } from '@/components/ui/Panel';
+import { ArrowRightLeft, Ban, Check, ChevronDown, Copy, KeyRound, Plus, ShieldCheck } from 'lucide-react';
 import { Segmented } from '@/components/ui/Segmented';
 import { NumericField } from '@/components/ui/NumericField';
 import { useWalletStore } from '@/stores/useWalletStore';
@@ -15,33 +14,66 @@ import { checkFormat, codeStatus, type PartnerTier } from '@/lib/account/partner
 import { fmtDate, fmtPrice, fmtQty, fmtTime, fmtUsd } from '@/lib/format';
 import './account.css';
 
+/**
+ * Account: what you hold and what you pay, without the noise. The overview says your total and
+ * your fee tier; holdings and fees sit side by side; deposit history appears once there is some;
+ * the internal partner-code console is folded away at the bottom.
+ */
 export function AccountPage() {
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h1>Account</h1>
-          <p>Balances, deposits, your fee tier and partner programme.</p>
-        </div>
+    <div className="acct-page">
+      <Overview />
+      <div className="acct-cols">
+        <Holdings />
+        <Fees />
       </div>
-      <div className="acct-grid">
-        <Balances />
-        <FeeTier />
-        <Deposits />
-        <PartnerConsole />
-      </div>
+      <Deposits />
+      <PartnerConsole />
     </div>
   );
 }
 
-function Balances() {
+function Overview() {
   const balance = useWalletStore((s) => s.balance);
-  const holdings = useWalletStore((s) => s.holdings);
   const positions = usePositionStore((s) => s.positions);
-  const assets = useMarketStore((s) => s.assets);
   const holdingsValue = useHoldingsValue();
   const tier = useFeeStore((s) => s.tier);
   const committed = committedNotional(positions);
+  const t = FEE_TIERS[tier];
+  return (
+    <section className="acct-card acct-overview" data-testid="balances">
+      <div className="ao-main">
+        <span className="ao-label">Total value</span>
+        <span className="ao-total mono">${fmtUsd(balance + committed + holdingsValue)}</span>
+        <div className="ao-split">
+          <span>
+            <span className="ao-label">Available</span> <span className="mono">{fmtUsd(balance)} USDT</span>
+          </span>
+          <span>
+            <span className="ao-label">In positions</span> <span className="mono">{fmtUsd(committed)}</span>
+          </span>
+          <span>
+            <span className="ao-label">Crypto</span> <span className="mono">{fmtUsd(holdingsValue)}</span>
+          </span>
+        </div>
+      </div>
+      <div className="ao-side">
+        <a href="#fees" className={`ao-tier ${tier}`} title="Your fee tier: maker / taker" data-testid="tier-chip">
+          {t.label} · {fmtRate(t.maker)} / {fmtRate(t.taker)}
+        </a>
+        <button className="btn primary" onClick={() => useUiStore.getState().openDeposit()} data-testid="acct-add-crypto">
+          <Plus size={14} /> Add crypto
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Holdings() {
+  const balance = useWalletStore((s) => s.balance);
+  const holdings = useWalletStore((s) => s.holdings);
+  const assets = useMarketStore((s) => s.assets);
+  const tier = useFeeStore((s) => s.tier);
   const rows = Object.entries(holdings).filter(([, q]) => q > 0);
 
   const convert = (sym: string, qty: number) => {
@@ -54,72 +86,36 @@ function Balances() {
   };
 
   return (
-    <Panel
-      title="Balances"
-      testId="balances"
-      actions={
-        <button className="btn sm primary" onClick={() => useUiStore.getState().openDeposit()}>
-          <Plus size={12} /> Add crypto
-        </button>
-      }
-    >
-      <div className="bal-summary">
-        <div>
-          <span className="label">Total value</span>
-          <span className="bal-big mono">${fmtUsd(balance + committed + holdingsValue)}</span>
+    <section className="acct-card" data-testid="holdings">
+      <h2 className="acct-title">Holdings</h2>
+      <div className="acct-list">
+        <div className="al-row">
+          <span className="al-sym">USDT</span>
+          <span className="al-sub">Trading balance</span>
+          <span className="al-val mono">{fmtUsd(balance)}</span>
+          <span className="al-act" />
         </div>
-        <div>
-          <span className="label">USDT available</span>
-          <span className="mono">{fmtUsd(balance)}</span>
-        </div>
-        <div>
-          <span className="label">In positions</span>
-          <span className="mono">{fmtUsd(committed)}</span>
-        </div>
-        <div>
-          <span className="label">Crypto holdings</span>
-          <span className="mono">{fmtUsd(holdingsValue)}</span>
-        </div>
+        {rows.map(([sym, qty]) => (
+          <div key={sym} className="al-row" data-testid={`holding-${sym}`}>
+            <span className="al-sym">{sym}</span>
+            <span className="al-sub mono">
+              {fmtQty(qty)} @ {fmtPrice(priceOf(sym, assets))}
+            </span>
+            <span className="al-val mono">{fmtUsd(qty * priceOf(sym, assets))}</span>
+            <span className="al-act">
+              <button className="btn sm ghost" onClick={() => convert(sym, qty)} title={`Sell at the bid into USDT (taker ${fmtRate(FEE_TIERS[tier].taker)})`}>
+                <ArrowRightLeft size={12} /> Convert
+              </button>
+            </span>
+          </div>
+        ))}
       </div>
-      <table className="table" style={{ marginTop: 10 }}>
-        <thead>
-          <tr>
-            <th>Asset</th>
-            <th className="r">Amount</th>
-            <th className="r">Price</th>
-            <th className="r">Value (USD)</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td className="mono">USDT</td>
-            <td className="r num">{fmtUsd(balance)}</td>
-            <td className="r num faint">1.00</td>
-            <td className="r num">{fmtUsd(balance)}</td>
-            <td className="r label">trading balance</td>
-          </tr>
-          {rows.map(([sym, qty]) => (
-            <tr key={sym} data-testid={`holding-${sym}`}>
-              <td className="mono">{sym}</td>
-              <td className="r num">{fmtQty(qty)}</td>
-              <td className="r num">{fmtPrice(priceOf(sym, assets))}</td>
-              <td className="r num">{fmtUsd(qty * priceOf(sym, assets))}</td>
-              <td className="r">
-                <button className="btn sm" onClick={() => convert(sym, qty)} title={`Sell at the bid into USDT (taker ${fmtRate(FEE_TIERS[tier].taker)})`}>
-                  <ArrowRightLeft size={12} /> Convert to USDT
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length === 0 && <div className="empty">No crypto holdings yet — use “Add crypto” to deposit.</div>}
-    </Panel>
+      {rows.length === 0 && <p className="acct-empty">No crypto yet. Use Add crypto to deposit some.</p>}
+    </section>
   );
 }
 
-function FeeTier() {
+function Fees() {
   const { tier, appliedCode, feesPaid, rebatesEarned, redeem, removeCode } = useFeeStore();
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -136,35 +132,33 @@ function FeeTier() {
   };
 
   return (
-    <Panel title="Fees & partner programme" className="acct-fees" testId="fee-tier">
-      <div className="tier-card">
-        <div className="tier-icon">
-          <BadgePercent size={18} />
-        </div>
-        <div className="grow">
-          <div className="tier-name" data-testid="current-tier">
+    <section className="acct-card" id="fees" data-testid="fee-tier">
+      <h2 className="acct-title">Fees</h2>
+      <div className="af-tier">
+        <div>
+          <div className="af-name" data-testid="current-tier">
             {t.label}
           </div>
-          <div className="label">{t.blurb}</div>
+          <div className="af-blurb">{t.blurb}</div>
         </div>
-        <div className="tier-rates">
-          <div>
-            <span className="label">Maker</span>
-            <span className={`mono ${t.maker < 0 ? 'up' : ''}`}>{fmtRate(t.maker)}</span>
-          </div>
-          <div>
-            <span className="label">Taker</span>
-            <span className="mono">{fmtRate(t.taker)}</span>
-          </div>
+        <div className="af-rates">
+          <span>
+            <span className="ao-label">Maker</span>
+            <b className={`mono ${t.maker < 0 ? 'up' : ''}`}>{fmtRate(t.maker)}</b>
+          </span>
+          <span>
+            <span className="ao-label">Taker</span>
+            <b className="mono">{fmtRate(t.taker)}</b>
+          </span>
         </div>
       </div>
-      <div className="row tier-stats">
-        <span className="label">Fees paid</span>
-        <span className="mono">{fmtUsd(feesPaid)} USDT</span>
-        <span className="label" style={{ marginLeft: 12 }}>
-          Rebates earned
+      <div className="af-stats">
+        <span>
+          <span className="ao-label">Fees paid</span> <span className="mono">{fmtUsd(feesPaid)} USDT</span>
         </span>
-        <span className="mono up">{fmtUsd(rebatesEarned)} USDT</span>
+        <span>
+          <span className="ao-label">Rebates earned</span> <span className="mono up">{fmtUsd(rebatesEarned)} USDT</span>
+        </span>
       </div>
 
       {appliedCode ? (
@@ -185,7 +179,7 @@ function FeeTier() {
             submit();
           }}
         >
-          <span className="label">Have a partner or liquidity-provider code?</span>
+          <span className="ao-label">Have a partner or liquidity-provider code?</span>
           <div className="row">
             <span className={`input-wrap grow ${fmt && !fmt.ok ? 'invalid' : ''}`}>
               <KeyRound size={13} className="faint" />
@@ -208,73 +202,53 @@ function FeeTier() {
             </button>
           </div>
           {fmt && !fmt.ok && <span className="error-text">{fmt.error}</span>}
-          {msg && <span className={msg.ok ? 'up' : 'error-text'} data-testid="redeem-msg">{msg.text}</span>}
+          {msg && (
+            <span className={msg.ok ? 'up' : 'error-text'} data-testid="redeem-msg">
+              {msg.text}
+            </span>
+          )}
         </form>
       )}
 
-      <table className="table" style={{ marginTop: 12 }}>
-        <thead>
-          <tr>
-            <th>Tier</th>
-            <th className="r">Maker</th>
-            <th className="r">Taker</th>
-            <th className="r">vs Standard</th>
-          </tr>
-        </thead>
-        <tbody>
+      <details className="acct-more">
+        <summary>
+          <ChevronDown size={13} /> Compare tiers
+        </summary>
+        <div className="af-tiers">
           {(Object.keys(FEE_TIERS) as TierId[]).map((id) => (
-            <tr key={id} className={id === tier ? 'selected' : ''}>
-              <td>
-                {FEE_TIERS[id].label}
-                {id === tier && <span className="badge accent" style={{ marginLeft: 6 }}>current</span>}
-              </td>
-              <td className={`r num ${FEE_TIERS[id].maker < 0 ? 'up' : ''}`}>{fmtRate(FEE_TIERS[id].maker)}</td>
-              <td className="r num">{fmtRate(FEE_TIERS[id].taker)}</td>
-              <td className="r num">{id === 'standard' ? '—' : `−${takerDiscountPct(id).toFixed(0)}% taker`}</td>
-            </tr>
+            <div key={id} className={`af-tier-row ${id === tier ? 'current' : ''}`}>
+              <span>{FEE_TIERS[id].label}</span>
+              <span className={`mono ${FEE_TIERS[id].maker < 0 ? 'up' : ''}`}>{fmtRate(FEE_TIERS[id].maker)}</span>
+              <span className="mono">{fmtRate(FEE_TIERS[id].taker)}</span>
+              <span className="faint">{id === 'standard' ? '' : `−${takerDiscountPct(id).toFixed(0)}% taker`}</span>
+            </div>
           ))}
-        </tbody>
-      </table>
-      <p className="label" style={{ margin: '8px 0 0' }}>
-        Market and marketable orders pay taker; resting limit orders that fill pay maker (a rebate on the LP tier).
-      </p>
-    </Panel>
+          <p className="af-note">Market orders pay taker. Resting limit orders that fill pay maker (a rebate on the Liquidity Provider tier).</p>
+        </div>
+      </details>
+    </section>
   );
 }
 
 function Deposits() {
   const deposits = useWalletStore((s) => s.deposits);
+  if (deposits.length === 0) return null;
   return (
-    <Panel title="Deposit history" flush testId="deposit-history">
-      {deposits.length === 0 ? (
-        <div className="empty">No deposits yet.</div>
-      ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Asset</th>
-              <th>Network</th>
-              <th className="r">Amount</th>
-              <th className="r">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {deposits.map((d) => (
-              <tr key={d.id}>
-                <td className="num faint">
-                  {fmtDate(d.createdAt).slice(5)} {fmtTime(d.createdAt, false)}
-                </td>
-                <td className="mono">{d.asset}</td>
-                <td className="dim">{d.network}</td>
-                <td className="r num">{fmtQty(d.amount)}</td>
-                <td className="r">{d.status === 'credited' ? <span className="badge accent">Credited</span> : <span className="badge neutral">{d.confirmations}/{d.required} conf.</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Panel>
+    <section className="acct-card" data-testid="deposit-history">
+      <h2 className="acct-title">Deposits</h2>
+      <div className="acct-list">
+        {deposits.map((d) => (
+          <div key={d.id} className="al-row dep">
+            <span className="al-sym">{d.asset}</span>
+            <span className="al-sub">
+              {d.network} · {fmtDate(d.createdAt).slice(5)} {fmtTime(d.createdAt, false)}
+            </span>
+            <span className="al-val mono">{fmtQty(d.amount)}</span>
+            <span className="al-act">{d.status === 'credited' ? <span className="badge accent">Credited</span> : <span className="badge neutral">{d.confirmations}/{d.required} confirmations</span>}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -299,10 +273,15 @@ function PartnerConsole() {
   };
 
   return (
-    <Panel title="Partner codes" sub="internal · issuance" className="acct-console" testId="partner-console">
-      <p className="label" style={{ margin: '0 0 10px' }}>
-        Issue codes to liquidity providers and partners. Each account can redeem a code once; codes can be capped, time-limited and revoked. In production this
-        console is permissioned and codes are issued and validated server-side.
+    <details className="acct-card acct-console" data-testid="partner-console">
+      <summary data-testid="partner-console-toggle">
+        <ChevronDown size={13} />
+        <span className="acct-title">Partner codes</span>
+        <span className="faint">internal · issue codes to liquidity providers and partners</span>
+      </summary>
+      <p className="af-note">
+        Each account can redeem a code once; codes can be capped, time-limited and revoked. In production this console is permissioned and codes are issued and
+        validated server-side.
       </p>
       <form
         className="issue-form"
@@ -393,6 +372,6 @@ function PartnerConsole() {
           })}
         </tbody>
       </table>
-    </Panel>
+    </details>
   );
 }

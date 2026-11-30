@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, LayoutTemplate, Plus, RotateCcw, Save, SquarePlus, Trash2, Pencil, X } from 'lucide-react';
+import { Check, ChevronDown, LayoutGrid, LayoutTemplate, Library, Plus, RotateCcw, Save, SquarePlus, Trash2, Pencil, X } from 'lucide-react';
 import { useWorkspaceStore } from '@/workspace/useWorkspaceStore';
 import { templateById, templatesFor } from '@/workspace/templates';
-import { signature } from '@/workspace/layoutModel';
+import { layoutSignature } from '@/workspace/layoutModel';
+import { useBoardUi } from '@/workspace/BoardHost';
 import { REGISTRY, WINDOW_GROUPS } from '@/workspace/registry';
 import { PopMenu } from '@/workspace/PopMenu';
 import type { Scope } from '@/workspace/types';
@@ -110,6 +111,7 @@ function DockTabs({ scope }: { scope: Scope }) {
         )}
       </div>
       <span className="spacer" />
+      <LibraryToggle scope={scope} />
       <AddWindowMenu scope={scope} />
       <LayoutMenu scope={scope} />
     </div>
@@ -142,6 +144,18 @@ function OpenFrom({ scope, onPick, current }: { scope: Scope; onPick: (id: strin
         </button>
       ))}
     </>
+  );
+}
+
+/** On a drawing board: open the window library (drag windows onto the board). */
+function LibraryToggle({ scope }: { scope: Scope }) {
+  const board = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === s.active[scope])?.kind === 'board');
+  const open = useBoardUi((s) => s.library);
+  if (!board) return null;
+  return (
+    <button className={`ts-btn ${open ? 'on' : ''}`} onClick={() => useBoardUi.getState().setLibrary(!open)} aria-pressed={open} data-testid="board-library-toggle" title="Window library: drag windows onto your board">
+      <Library size={13} /> Library
+    </button>
   );
 }
 
@@ -194,7 +208,7 @@ function LayoutMenu({ scope }: { scope: Scope }) {
   const dirty = useMemo(() => {
     if (!ws) return false;
     const src = saved ?? (tpl ? tpl.build() : null);
-    return !src || signature(ws.dock, ws.windows) !== signature(src.dock, src.windows);
+    return !src || layoutSignature(ws) !== layoutSignature(src);
   }, [ws, saved, tpl]);
   if (!ws) return null;
   const st = useWorkspaceStore.getState();
@@ -278,6 +292,20 @@ function LayoutMenu({ scope }: { scope: Scope }) {
               >
                 <RotateCcw size={14} /> <span className="grow">Reset to “{name}”</span>
               </button>
+              {scope === 'terminal' && ws.kind !== 'board' && (
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    const dock = document.querySelector('[data-testid="dock"]')?.getBoundingClientRect();
+                    st.convertToBoard(ws.id, { w: dock?.width ?? 1280, h: dock?.height ?? 720 });
+                    close();
+                  }}
+                  title="Keep this arrangement, then move and resize windows freely"
+                  data-testid="layout-convert"
+                >
+                  <LayoutGrid size={14} /> <span className="grow">Turn into a board</span>
+                </button>
+              )}
               <div className="divider" />
               <OpenFrom
                 scope={scope}

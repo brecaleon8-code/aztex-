@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CircleUserRound, ChevronRight, Plus, BarChart3, Blocks, Newspaper, Users, Handshake, Wallet, Settings2, SquareCode, Download, CheckCircle2, ArrowUpFromLine } from 'lucide-react';
+import { CircleUserRound, ChevronRight, Plus, Radar, Newspaper, Users, Handshake, Wallet, Settings2, SquareCode, Download, CheckCircle2, ArrowUpFromLine } from 'lucide-react';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { usePositionStore, committedNotional, totalUnrealized } from '@/stores/usePositionStore';
 import { useHoldingsValue } from '@/stores/useHoldingsValue';
 import { useFeeStore } from '@/stores/useFeeStore';
 import { useCommunityStore } from '@/stores/useCommunityStore';
-import { useOnchainStore } from '@/stores/useOnchainStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 import { useMarketStore } from '@/stores/useMarketStore';
 import { useThemeStore, type Theme } from '@/stores/useThemeStore';
 import { useUiStore } from '@/stores/useUiStore';
@@ -27,7 +27,7 @@ export function MenuScreen() {
   const holdings = useHoldingsValue();
   const tier = useFeeStore((s) => s.tier);
   const handle = useCommunityStore((s) => s.handle);
-  const unseen = useOnchainStore((s) => s.unseen);
+  const unseen = useNotificationStore((s) => s.items.filter((n) => !n.read).length);
   const providerId = useMarketStore((s) => s.providerId);
   const { theme, followSystem, setTheme, followSystemTheme } = useThemeStore();
   const { canPrompt, installed, install } = useInstallPrompt();
@@ -62,8 +62,7 @@ export function MenuScreen() {
         </div>
 
         <Group title="Markets">
-          <Item icon={<BarChart3 size={18} />} label="Markets & discovery" onClick={() => navigate('/discovery')} />
-          <Item icon={<Blocks size={18} />} label="On-chain" badge={unseen || undefined} onClick={() => navigate('/onchain')} />
+          <Item icon={<Radar size={18} />} label="Discovery · scanner & on-chain" badge={unseen || undefined} onClick={() => navigate('/discovery')} />
           <Item icon={<Newspaper size={18} />} label="News & calendar" onClick={() => navigate('/news')} testId="m-menu-news" />
         </Group>
         <Group title="Trading">

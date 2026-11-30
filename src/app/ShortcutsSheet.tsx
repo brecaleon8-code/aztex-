@@ -7,7 +7,7 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
   {
     title: 'Navigate',
     keys: [
-      ['F1 · F2 · F3 · F5 · F6', 'Terminal · Discovery · On-chain · Community · OTC'],
+      ['F1 · F2 · F5 · F6', 'Terminal · Discovery · Community · OTC'],
       ['F7', 'Account'],
       ['F4', 'Aztex Studio (own window)'],
       ['/', 'Search symbols, windows and commands'],

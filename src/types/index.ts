@@ -254,21 +254,6 @@ export interface TradeChipData {
   sl?: number;
 }
 
-export type ScannerEventType = 'large_transfer' | 'exchange_inflow' | 'exchange_outflow' | 'whale_move';
-export interface ScannerEvent {
-  id: string;
-  symbol: string;
-  network: string;
-  type: ScannerEventType;
-  amount: number; // native units
-  usd: number;
-  from: string;
-  to: string;
-  time: number;
-  flagged: boolean;
-  txHash: string;
-}
-
 export interface OtcQuote {
   id: string;
   desk: string;

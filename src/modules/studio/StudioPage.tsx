@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { requestChart } from '@/app/chartRequest';
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, YAxis } from 'recharts';
 import { Plus, Trash2, LineChart, Play, Save, Eye, EyeOff, Copy, FileCode2 } from 'lucide-react';
 import { Panel } from '@/components/ui/Panel';
@@ -56,7 +57,9 @@ function IndicatorLibrary() {
     setDraft((d) => ({ ...d, lang: 'script', script: t.code, inputs: {}, type: t.type, name: d.name.trim() ? d.name : t.name }));
 
   const addToChart = (i: IndDraft) => {
+    const had = new Set(useChartStore.getState().indicators.map((x) => x.id));
     useChartStore.getState().addIndicator(toChartIndicator(i));
+    requestChart(useChartStore.getState().indicators.filter((x) => !had.has(x.id)));
     toast({ kind: 'success', title: 'Added to chart', detail: i.name });
   };
 
@@ -319,7 +322,10 @@ function StrategyLab() {
                 const saved = draft.id ? draft : saveStrategy(draft);
                 if (!draft.id) setDraft(saved);
                 setChartStrategy(onChart ? null : saved.id!);
-                if (!onChart) focusTerminal();
+                if (!onChart) {
+                  requestChart();
+                  focusTerminal();
+                }
               }}
             >
               {onChart ? <EyeOff size={12} /> : <Eye size={12} />} {onChart ? 'Hide from chart' : 'Show on chart'}

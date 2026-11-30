@@ -17,7 +17,6 @@ import './mobile.css';
 const DiscoveryPage = lazy(() => import('@/modules/discovery/DiscoveryPage').then((m) => ({ default: m.DiscoveryPage })));
 const CommunityPage = lazy(() => import('@/modules/community/CommunityPage').then((m) => ({ default: m.CommunityPage })));
 const OtcPage = lazy(() => import('@/modules/otc/OtcPage').then((m) => ({ default: m.OtcPage })));
-const OnchainPage = lazy(() => import('@/modules/onchain/OnchainPage').then((m) => ({ default: m.OnchainPage })));
 const StudioDownloadPage = lazy(() => import('@/modules/studio/StudioDownloadPage').then((m) => ({ default: m.StudioDownloadPage })));
 const AccountPage = lazy(() => import('@/modules/account/AccountPage').then((m) => ({ default: m.AccountPage })));
 
@@ -48,8 +47,8 @@ export function MobileApp({ framed = false }: { framed?: boolean }) {
               <Route path="/history" element={<HistoryScreen />} />
               <Route path="/menu" element={<MenuScreen />} />
               <Route path="/news" element={<NewsScreen />} />
-              <Route path="/discovery" element={<SubPage title="Markets"><DiscoveryPage /></SubPage>} />
-              <Route path="/onchain" element={<SubPage title="On-chain"><OnchainPage /></SubPage>} />
+              <Route path="/discovery" element={<SubPage title="Discovery"><DiscoveryPage /></SubPage>} />
+              <Route path="/onchain" element={<Navigate to="/discovery" replace />} />
               <Route path="/community" element={<SubPage title="Community"><CommunityPage /></SubPage>} />
               <Route path="/otc" element={<SubPage title="OTC Desk"><OtcPage /></SubPage>} />
               <Route path="/account" element={<SubPage title="Account"><AccountPage /></SubPage>} />

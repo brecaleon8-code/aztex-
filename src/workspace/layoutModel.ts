@@ -1,6 +1,7 @@
 import type { IGlobalAttributes, IJsonModel, IJsonRowNode, IJsonTabNode, IJsonTabSetNode } from 'flexlayout-react';
 import { uid } from '@/lib/format';
-import type { LinkColor, WindowState, WindowType } from './types';
+import type { LinkColor, WindowState, WindowType, WorkspaceKind } from './types';
+import type { BoardRect } from './boardGeometry';
 
 /**
  * The dock tree is flexlayout-react's JSON model (rows of tab stacks). Everything here is pure
@@ -166,6 +167,39 @@ export function remapIds(json: IJsonModel, windows: Record<string, WindowState>)
   }
   return { dock, windows: out };
 }
+
+/** A board's windows with fresh ids (opening a saved board twice must not share window ids). */
+export function remapBoard(windows: Record<string, WindowState>, board: Record<string, BoardRect>): { windows: Record<string, WindowState>; board: Record<string, BoardRect> } {
+  const outW: Record<string, WindowState> = {};
+  const outB: Record<string, BoardRect> = {};
+  for (const [old, w] of Object.entries(windows)) {
+    if (!board[old]) continue;
+    const id = uid('w_');
+    outW[id] = { ...structuredClone(w), id };
+    outB[id] = { ...board[old] };
+  }
+  return { windows: outW, board: outB };
+}
+
+/** A board's arrangement as a string, independent of ids and stacking: each window's type, link and box. */
+export function boardSignature(windows: Record<string, WindowState>, board: Record<string, BoardRect> = {}): string {
+  return Object.values(windows)
+    .filter((w) => board[w.id])
+    .map((w) => {
+      const r = board[w.id];
+      return `${w.type}:${w.linkGroup ?? '-'}@${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.w)},${Math.round(r.h)}`;
+    })
+    .sort()
+    .join('|');
+}
+
+/** Signature of a tab or saved layout of either kind (for "changed since saved"). */
+export function layoutSignature(l: { kind?: WorkspaceKind; dock: IJsonModel; windows: Record<string, WindowState>; board?: Record<string, BoardRect> }): string {
+  return l.kind === 'board' ? `board|${boardSignature(l.windows, l.board)}` : signature(l.dock, l.windows);
+}
+
+/** The (unused) tree a board keeps, so every workspace has a valid dock. */
+export const emptyDock = (): IJsonModel => model({ type: 'row', weight: 100, children: [] });
 
 /**
  * The arrangement as a string, independent of ids: nesting, weights (to 0.1%), the stacks' tabs

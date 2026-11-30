@@ -1,6 +1,6 @@
 # Aztex
 
-A professional, multi-module crypto trading terminal: **Terminal**, **Data & Discovery**, **On-chain**, **Community** and **OTC Desk**, plus **Aztex Studio**, a separate indicator & strategy editor app. It is built from the *Aztex — Build Spec for Claude Code* as a production-structured React + TypeScript app. All market data is mocked by default, and a `MarketDataProvider` seam lets you swap in live data without touching UI code.
+A professional, multi-module crypto trading terminal: **Terminal** (a free-form drawing board plus ready-made layouts), **Discovery** (on-chain scanner, explorer and markets), **Community** and **OTC Desk**, plus **Aztex Studio**, a separate indicator & strategy editor app. It is built from the *Aztex — Build Spec for Claude Code* as a production-structured React + TypeScript app. All market data is mocked by default, and a `MarketDataProvider` seam lets you swap in live data without touching UI code.
 
 ```bash
 npm install
@@ -59,13 +59,27 @@ Market and marketable orders, closes, flattens and TWAP slices pay taker; restin
 - **Execution model (no look-ahead):** signals fill at the next bar's open; the stop is checked before the target within a bar; fees are charged on both sides.
 - **Formula language** additions: comparisons, `and`/`or`/`not`, and `rsi`, `highest`, `lowest`, `prev`, `cross_over`, `cross_under`, `abs`, `min`, `max`.
 
+## Drawing board (the terminal's first tab)
+
+The terminal opens on **My board**: a plain canvas where you build your own terminal. Windows sit exactly where you put them and stay there.
+
+- **Add windows** from the **Library** (button in the tab strip): drag a window onto the board and drop it where you want it, or click it to drop it in the first free spot. An empty board offers the usual starters (Chart, Monitor, Order ticket, Scanner, News) and can start from the Monitoring or Trading layout.
+- **Move** a window by its header; **resize** it from any edge or corner. Windows snap to an 8px grid and line up with their neighbours (aligned, or side by side with an 8px gap), with accent guide lines while you drag; the dot grid only shows while something is moving. Hold **Alt** to place freely. Arrow keys nudge a window whose header has focus (Shift: further).
+- **Overlap freely:** clicking a window brings it to the front. **Maximize** (button or double-click the header) fills the board; Esc restores. Close with ×.
+- **Stays put:** positions, sizes and stacking are saved with the tab (and in saved layouts), across reloads. Nothing reflows when the window resizes; the board scrolls if a window sits beyond the edge.
+- Windows on a board work exactly as docked ones: link groups, symbols, the focused chart, settings.
+- **Ready-made layouts** (Monitoring, Trading, Research, Execution) are still there as tiled tabs. **Layout › Turn into a board** keeps a tiled tab's arrangement and makes it free-form; a board can be saved and reopened like any layout.
+- Tabs saved by an earlier version are kept; a blank "My board" is added in front once.
+
+Code: `src/workspace/BoardHost.tsx` (board, windows, library), `boardGeometry.ts` (snapping, resizing, free-spot placement, tiled → board; unit-tested), board actions in `useWorkspaceStore.ts`.
+
 ## Docked workspace
 
-Every app (Terminal, Data & Discovery, Community, OTC) is a docked, multi-window workspace in the style of a professional market-data desktop. Only the layout patterns are borrowed; the Aztex identity, colours and wording stay.
+Terminal, Community and OTC are multi-window workspaces in the style of a professional market-data desktop. Only the layout patterns are borrowed; the Aztex identity, colours and wording stay.
 
 **Shell, the same on every route**
 
-- **Top bar (40px):** logo mark; one search field for symbols, windows, pages and commands (`/` focuses it, results grouped under the field; type `buy 0.1 btc` and press Enter to run it, the result shows as a toast); Ctrl/⌘ K palette; clock; fee tier (maker / taker); the wallet with Deposit and Withdraw in its menu; the profile menu, which holds theme and layout density.
+- **Top bar (40px):** logo mark; one search field for symbols, windows, pages and commands (`/` focuses it, results grouped under the field; type `buy 0.1 btc` and press Enter to run it, the result shows as a toast); Ctrl/⌘ K palette; the **notification bell**; the wallet with Deposit and Withdraw in its menu; the profile menu, which holds theme and layout density. (The fee tier is on the Account page; the time is in the status row.)
 - **App rail (48px):** icons only, with tooltips; the active app gets an accent edge. Studio, Appearance and Account sit at the bottom.
 - **Workspace tabs (32px):** rename (double-click), reorder (drag), close; **+** opens a template or a saved layout; **Window** adds any window; **Layout** saves, saves as, renames, deletes or resets the current layout (a dot marks unsaved changes). Ctrl+1…9 switch tabs.
 - **Status row (24px)** along the bottom: feed, latency, order mode, clock, session and network fees. There is no separate command bar; commands run from the top search field.
@@ -74,12 +88,12 @@ Every app (Terminal, Data & Discovery, Community, OTC) is a docked, multi-window
 
 - **Tiling** with 4px splitters that light up on hover; neighbours resize live and charts re-measure as you drag. Minimum window size is 220 × 140.
 - **Docking:** drag a window by its tab onto an edge of another window to split it, or onto its centre to stack it as a tab; drag a tab out to undock it.
-- **Link groups:** each linkable window (Monitor, Quote, Chart, Order book, Ticket, News, Time & Sales, Order flow) has a dot on its tab: none, red, blue, green or amber. Windows sharing a colour share a symbol. The Trading template links Monitor, Chart, Order book and Ticket in red.
+- **Link groups:** each linkable window (Monitor, Quote, Chart, Order book, Ticket, News, Time & Sales, Order flow), on a board or docked, has a dot on its tab: none, red, blue, green or amber. Windows sharing a colour share a symbol. The Trading template links Monitor, Chart, Order book and Ticket in red.
 - **Maximize** fills the dock (Esc restores). **Pop-out** moves a window into its own browser window, sharing the same state; closing that window docks it back.
-- **Templates:** Monitoring, Trading, Research and Execution for the terminal (plus a 2 × 2 Charts grid), and one per app. The terminal opens on **Monitoring** with **Trading** as the next tab.
+- **Templates:** My board (blank), Monitoring, Trading, Research and Execution for the terminal (plus a 2 × 2 Charts grid), and one per app. The terminal opens on **My board**, with **Monitoring** and **Trading** beside it.
 - **Saved layouts** store the dock tree, sizes, tab stacks, link groups, each window's settings (a chart's type and indicators included, so each tab keeps its own chart look) and the symbol per group. Persistence goes through a `LayoutRepository` (localStorage today). An unreadable store falls back to the starting tabs. Tabs saved by an earlier version are kept, and the Monitoring tab is added in front of them once.
 
-**The Monitoring layout** (the terminal's first tab): a market-monitoring desk.
+**The Monitoring layout** (the terminal's second tab): a market-monitoring desk.
 
 - **Top left, Monitor › Overview:** the market in collapsible groups (Key markets, Payments, Smart-contract platforms, Infrastructure & scaling), each header showing the group's average 24h move. Columns are Symbol, Name, Last and Chg %, coloured by direction. On a wide window the groups flow into side-by-side blocks, each with its own header row; on a narrow one they stack into a single block.
 - **Bottom left, Quote:** the linked symbol in large type (last, 24h change, 24h volume), then today's open / high / low and previous close, the 52-week high and low with their dates, average volume and annualised volatility over 30 days, WTD / MTD / QTD / YTD and 1W / 1M / 3M / 1Y returns, market cap, supply, dominance and rank. History comes from the active feed's daily candles.
@@ -95,7 +109,8 @@ Every app (Terminal, Data & Discovery, Community, OTC) is a docked, multi-window
 - **Order ticket:** compact two-column form; Place spans the bottom; the fee estimate uses your maker / taker tier.
 - **Blotter:** Positions, Open orders, Orders, Fills, OTC and execution Quality as tabs of dense sortable tables, with the SL → TP bar, Close, Flatten all, Cancel and Cancel all.
 - **News & events:** a Time / Headline / Source table with a search box, symbol tags (click one to load it into the link group) and a strip of upcoming listings and funding prints; click a headline for its summary. A Calendar view holds the economic and crypto calendar.
-- **Quote** (above), **Comparison, Market share, Scanner, Currency search, Messages, Forum, OTC desk** are windows too.
+- **Scanner:** the same on-chain scanner as Discovery (below), with its filters and notification settings tucked into the window's toolbar.
+- **Quote** (above), **Comparison, Market share, Currency search, Messages, Forum, OTC desk** are windows too.
 
 **Styling rules:** 1px border, 8px radius, no shadows inside the dock; 28px header in the alternate panel colour; 8px body padding; 12px monospace numbers in tables (11px in the book); green and red only for price movement and P/L; the active window gets an accent frame and a 2px accent top edge; single-line empty states. Light and dark follow the same rules.
 
@@ -130,7 +145,17 @@ Studio is its own app, like MetaEditor next to MT5:
 - **Live sync.** Terminal and Studio share one library through storage (`lib/sync/crossWindow.ts`). An indicator saved in Studio appears in the terminal's Indicator menu immediately, and **Show on chart** brings the terminal window forward.
 - **Own backtest symbol.** Studio keeps its own backtest symbol and timeframe (`aztex.studio.market`), so it never moves your chart.
 
+## Notifications (the bell)
+
+The bell in the top bar collects on-chain activity you asked to hear about. Choose it on **Discovery › Scanner › Notifications**: assets (e.g. BTC only), activity (exchange deposits, withdrawals, wallet transfers, mints & burns, bridges, DeFi, exchange internal), a minimum size and a network, or switch it off. A sentence above the controls says what you'll get ("BTC exchange deposits of $10M or more"). This is separate from what the scanner list shows. The default is exchange deposits and withdrawals of $10M or more.
+
+- A match rings the bell and pops its unread count, on any page. Open it for the list; click a notification to go straight to that transfer: Discovery opens it at the top (what moved, between whom, what the chain shows, what it's often read as) and highlights it in the scanner. It works even after the transfer has left the live feed.
+- Mark all read, or open the settings from the bell. Advanced rules (watched wallets, fee spikes, unusual token activity) land in the same bell.
+- Notifications are kept across reloads (the last 100). Code: `src/stores/useNotificationStore.ts`, `src/app/shell/NotificationBell.tsx`, matching in `src/app/onchainFeed.ts`.
+
 ## Account & profile menu
+
+The Account page (F7) is one calm column: an **overview** (total value, available / in positions / crypto, your fee tier, Add crypto), then **holdings** and **fees** side by side (current tier with maker / taker, fees paid and rebates, the partner-code box, and a folded **Compare tiers**). **Deposits** appear once you have some. The internal **partner-code console** is folded away at the bottom.
 
 The round icon at the top right opens the profile menu:
 
@@ -274,14 +299,14 @@ In the wordmark, the letters and the X's centre cell use `currentColor`, so they
 
 ```
 src/
-  app/            App root, routing, palette, gas ticker, market/scanner/news feed wiring
+  app/            App root, routing, palette, gas ticker, market / on-chain / news feed wiring, Studio chart requests
     shell/        top bar + universal search, app rail, workspace tab strip, status row
   workspace/      docked workspace: model, templates, LayoutRepository, link groups, dock host, window registry
   mobile/         phone app: shell + bottom tabs, Quotes/Chart/Trade/History/Menu screens, bottom sheets, phone preview
   modules/
     terminal/     chart/ (PriceChart, toolbar, indicator menu), order book, ticket, positions, P/L, command parser; windows/ (Monitor, Quote, Chart, Blotter, …)
     news/         News & events window
-    discovery/    currency search, market share, comparison chart, blockchain scanner + alerts
+    discovery/    Discovery page (Scanner · Explorer · Markets), scanner feed, filters, notification settings, market share, comparison
     community/    identity (X handle, friend code), contacts, chat with trade chips, forum
     otc/          RFQ with countdown, desks, blotter
     studio/       Studio workspace (indicator library, strategy lab) + the /get-studio download page
@@ -291,7 +316,7 @@ src/
     indicators/   sma, ema, bollinger, rsi (Wilder), macd, formula tokenizer/parser/evaluator, compute
     chart/        heikin-ashi, viewport (zoom + pixel-accumulator pan), scales, fib, flag paths
     trading/      P/L math, TP/SL suggestions, position sizing, CLI grammar
-    mock/         every mock generator, isolated (assets, candles, order book, scanner, OTC, gas, community)
+    mock/         every mock generator, isolated (assets, candles, order book, OTC, gas, community)
     data/         MarketDataProvider interface, MockProvider, LiveProvider (Binance), reconnecting socket, batcher
   stores/         Zustand stores + cross-store trading actions (place/close/flatten/fills)
   types/          domain types (§9)
@@ -321,7 +346,7 @@ src/
     - oscillator panes
     - safe formula language
     - drawing tools anchored to (index, price), cleared when you switch symbols
-- **Discovery (§6).** Search highlights and scrolls to the matching asset. Selection is shared between the dominance ring and the table. Up to 5 assets can be compared as normalized % lines. The scanner has a live feed, a Track toggle, flagged rows and a persisted alert builder.
+- **Discovery (§6).** Market share and comparison live on Discovery › Markets (selection shared between the dominance ring and the table; up to 5 normalized % lines). The scanner is the on-chain engine's, with filters and notifications (see Discovery above).
 - **Community (§7).**
   - You can link and unlink an X handle (with a verified badge). Each user gets a friend code with copy-to-clipboard, and contacts can only be added by code.
   - The chat can carry trade-chip messages, and the mock counterparties reply with their own setups.
@@ -370,7 +395,7 @@ src/
 
 **Workspaces.** The Terminal shows a curated set of panels per workspace so it stays data-rich without being overwhelming: **Trade** (watchlist, chart, ticket, order book, positions, orders & fills), **Order flow** (chart, book/heatmap, tape, flow stats, ticket) and **Monitor** (watchlist, positions, P/L, news). Each workspace keeps its own layout, and panels can be added or removed with **Panels**.
 
-Keyboard: **F1–F3, F5–F7** switch pages; **F4** opens Aztex Studio; **F8** or **Ctrl+,** opens chart settings; **/** focuses the search field (symbols, windows and commands); **?** lists every shortcut. Panel function codes (GP, DOM, T&S…) appear in the dense **Desktop** platform mode.
+Keyboard: **F1, F2, F5–F7** switch pages; **F4** opens Aztex Studio; **F8** or **Ctrl+,** opens chart settings; **/** focuses the search field (symbols, windows and commands); **?** lists every shortcut. Panel function codes (GP, DOM, T&S…) appear in the dense **Desktop** platform mode.
 
 ## Indicator quick edit (on the chart)
 
@@ -437,9 +462,17 @@ The ticket prices every order against the **visible order book** before you send
 
 Large orders can exceed the visible book (14–20 levels). In that case the tail is priced by extending the book's average level size and spacing, and is clearly flagged as an estimate. Real venues match against far deeper books.
 
-## On-chain (F3)
+## Discovery (F2): scanner, explorer and markets
 
-A multi-chain scanner, whale and exchange-flow monitor, and on-chain alerts (`src/lib/onchain`, `src/modules/onchain`).
+Data & Discovery and On-chain are one section with three tabs (old `/onchain` links still land in the right place):
+
+- **Scanner** (default): large on-chain transfers as they happen, one line each (when, what kind, how much, from → to, network); click a row for the addresses, what the chain shows and what it's often read as, a link to the transaction, and "notify me when this sender moves funds". Filter by **assets**, **activity**, **size** and **network** with chips (remembered). Above it: the last hour's deposits, withdrawals, net flow and $10M+ moves; beside it: **Notifications** (see the bell) and the exchange-netflow chart.
+- **Explorer**: look up any transaction, wallet, block, token or contract (details below), with the advanced alert rules and network fees.
+- **Markets**: dominance (market share) and relative performance (comparison).
+
+The scanner is one engine (`src/lib/onchain`, filters in `scanFilter.ts`, unit-tested); the old separate Discovery mock scanner is gone.
+
+### Explorer and on-chain data
 
 - **Networks:** Ethereum, Bitcoin, Solana, Arbitrum One, Base, Polygon PoS, BNB Smart Chain and Tron. Each declares what it supports; Bitcoin, for example, has no token contracts.
 - **Search** recognises what you paste:
@@ -456,7 +489,7 @@ A multi-chain scanner, whale and exchange-flow monitor, and on-chain alerts (`sr
 - **Whale & exchange flows.** Each large transfer is classified from labelled wallets as exchange inflow, exchange outflow, exchange-internal, mint, bridge, DeFi, or wallet → wallet.
   - What the chain shows (**observed**) is kept visibly separate from what it is often taken to mean (**inferred**). For example: *“a deposit is not a sale”*, *“a withdrawal is not a purchase”*.
   - The panel also shows last-hour inflow/outflow/net, stablecoin mints, an exchange-netflow chart, and network fees vs their rolling median.
-- **Alerts** fire on any page (toast, alert log, count on the nav tab). There are four rule types:
+- **Advanced alerts** fire on any page, into the bell and the alert log. There are four rule types:
   - **watched wallet moves funds** (direction, minimum size)
   - **large transfer** (asset, network, minimum size, exchange flows only)
   - **network fee spike** (an absolute level, or a % above the rolling median, with a cooldown)
@@ -488,7 +521,7 @@ The renderer is split so a swap stays contained. The pure math lives in `lib/cha
 | Phase | Status |
 | --- | --- |
 | 1. Core Terminal (mock) | Done. Acceptance is covered by `e2e/acceptance.spec.ts`. |
-| 2. Data & Discovery | Done. Alert rules persist to `localStorage`. |
+| 2. Data & Discovery | Done; merged with On-chain into one Discovery section. Filters and notification settings persist to `localStorage`. |
 | 3. Community | Done, client-side mock (no backend). |
 | 4. OTC + Appearance | Done. Expiry is tested with Playwright's clock. Appearance now lives in the chart's right-click menu. |
 | 5. Real data | `LiveProvider` (Binance) is implemented and unit-tested against a fake WebSocket and fetch. It has **not** been run against the live venue from the build environment, whose network policy blocks Binance. Verify it locally with `VITE_MARKET_DATA=live npm run dev`. |
@@ -497,6 +530,6 @@ The renderer is split so a swap stays contained. The pure math lives in `lib/cha
 
 - **Order book depth.** The live order book uses Binance's partial-depth snapshots (top 20). A full L2 diff stream with local book maintenance is the next step if deeper books are needed. The UI contract (snapshots) stays the same either way.
 - **Quote statistics under the mock feed.** 52-week range, period returns, volatility and volume come from simulated daily candles (a seeded random walk scaled to each coin's volatility), so they are illustrative until the live feed is on. Market cap uses a fixed circulating supply per coin.
-- **Mock-only areas.** Wallet, OTC quotes, the scanner, dominance and community are mocks behind clear seams (`lib/mock/*`, `app/scannerFeed.ts`). Each needs its own backend, as §6–§9 describe. **Wallet and custody must get a dedicated security review. Nothing in the mock wallet is safe for real funds.**
+- **Mock-only areas.** Wallet, OTC quotes, the on-chain stream behind the scanner and notifications, dominance and community are mocks behind clear seams (`lib/mock/*`, `lib/onchain/sim.ts`, `app/onchainFeed.ts`). Each needs its own backend, as §6–§9 describe. **Wallet and custody must get a dedicated security review. Nothing in the mock wallet is safe for real funds.**
 - **Fills.** Positions are spot-like at 1×: opening a position reserves its full notional. The mock fills market orders at the bid or ask with no slippage model.
 - **Phone app offline / push.** The phone app installs to the home screen but has no service worker yet, so it needs a connection and can't send push notifications while closed. Price and on-chain alerts fire while it's open.

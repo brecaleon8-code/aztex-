@@ -1,0 +1,350 @@
+/* ── Drawing board ──────────────────────────────────────────────────────────────────────────
+   A plain canvas: windows float where you put them. The dot grid only appears while a window
+   is being moved or resized, with accent guide lines when an edge snaps into line. */
+.board-host {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+.board-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.board-viewport.has-max {
+  overflow: hidden;
+}
+.board-canvas {
+  position: relative;
+}
+.board-canvas.show-grid {
+  background-image: radial-gradient(circle, var(--line-strong) 1px, transparent 1.3px);
+}
+
+/* Window */
+.bw {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16), 0 12px 28px -20px rgba(0, 0, 0, 0.6);
+}
+.bw.focused {
+  border-color: var(--accent);
+}
+.bw.focused > .bw-head {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.bw.moving {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2), 0 20px 40px -18px rgba(0, 0, 0, 0.7);
+}
+.bw.max {
+  border-radius: 0;
+  border-color: var(--border);
+  box-shadow: none;
+}
+.bw-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 4px 0 10px;
+  background: var(--panel-alt);
+  border-bottom: 1px solid var(--border);
+  border-radius: 7px 7px 0 0;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  outline: none;
+}
+.bw-head:active {
+  cursor: grabbing;
+}
+.bw-head:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.bw.max > .bw-head {
+  border-radius: 0;
+  cursor: default;
+}
+.bw-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0.55;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.bw:hover .bw-btns,
+.bw.focused .bw-btns {
+  opacity: 1;
+}
+.bw-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 0 0 7px 7px;
+}
+.bw.max .bw-body {
+  border-radius: 0;
+}
+
+/* Resize handles: thin edges, square corners, just outside the frame. */
+.bw-rz {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+.bw-rz.n,
+.bw-rz.s {
+  left: 10px;
+  right: 10px;
+  height: 7px;
+  cursor: ns-resize;
+}
+.bw-rz.n {
+  top: -4px;
+}
+.bw-rz.s {
+  bottom: -4px;
+}
+.bw-rz.e,
+.bw-rz.w {
+  top: 10px;
+  bottom: 10px;
+  width: 7px;
+  cursor: ew-resize;
+}
+.bw-rz.e {
+  right: -4px;
+}
+.bw-rz.w {
+  left: -4px;
+}
+.bw-rz.ne,
+.bw-rz.nw,
+.bw-rz.se,
+.bw-rz.sw {
+  width: 14px;
+  height: 14px;
+}
+.bw-rz.ne {
+  top: -5px;
+  right: -5px;
+  cursor: nesw-resize;
+}
+.bw-rz.sw {
+  bottom: -5px;
+  left: -5px;
+  cursor: nesw-resize;
+}
+.bw-rz.nw {
+  top: -5px;
+  left: -5px;
+  cursor: nwse-resize;
+}
+.bw-rz.se {
+  bottom: -5px;
+  right: -5px;
+  cursor: nwse-resize;
+}
+
+/* Snap guides */
+.board-guide {
+  position: absolute;
+  z-index: 20000;
+  background: var(--accent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+.board-guide.x {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.board-guide.y {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+/* Library */
+.board-lib {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 20001;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  background: var(--panel-solid);
+  border-right: 1px solid var(--border);
+  box-shadow: var(--pop-shadow);
+}
+.bl-head {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.bl-title {
+  flex: 1;
+  font: 600 13px var(--font-ui);
+  color: var(--text);
+}
+.bl-hint {
+  margin: 10px 14px 4px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.bl-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 12px;
+}
+.bl-group-title {
+  margin: 12px 6px 4px;
+  color: var(--text-faint);
+  font: 600 10.5px var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.bl-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+}
+.bl-item:hover {
+  background: var(--hover);
+}
+.bl-item:active {
+  cursor: grabbing;
+}
+.bl-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text-dim);
+}
+.bl-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bl-name {
+  font: 600 12.5px var(--font-ui);
+}
+.bl-about {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bl-ghost {
+  position: fixed;
+  z-index: 30000;
+  padding: 8px 10px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font: 600 12px var(--font-ui);
+  pointer-events: none;
+  transform: translate(-50%, -14px);
+}
+
+/* Empty board */
+.board-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+}
+.be-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 480px;
+  text-align: center;
+  pointer-events: auto;
+}
+.be-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.be-card h2 {
+  margin: 4px 0 0;
+  font: 600 17px var(--font-ui);
+  color: var(--text);
+}
+.be-card p {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.be-quick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.be-quick .btn {
+  gap: 6px;
+}
+.be-start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.be-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: 600 12.5px var(--font-ui);
+  cursor: pointer;
+}
+.be-link:hover {
+  text-decoration: underline;
+}

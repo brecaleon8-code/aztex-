@@ -12,7 +12,6 @@ import { TOKENS } from '@/lib/onchain/tokens';
 import { mulberry32, hashSeed } from '@/lib/mock/rng';
 import type { NetworkId, OnchainProvider } from '@/lib/onchain/types';
 import { Results } from './Results';
-import { FlowMonitor, NetflowChart } from './FlowMonitor';
 import { FeeMonitor } from './Fees';
 import { OnchainAlerts } from './Alerts';
 import { NetBadge } from './common';
@@ -41,7 +40,12 @@ function examples(mode: DataMode): { label: string; q: string; net?: NetworkId }
   ];
 }
 
-export function OnchainPage() {
+/**
+ * Discovery › Explorer: look up any transaction, wallet, block, token or contract across the
+ * supported networks (simulated, or live public RPC), plus the advanced alert rules (watched
+ * wallets, fee spikes, unusual token activity) and network fees.
+ */
+export function Explorer() {
   const mode = useOnchainStore((s) => s.mode);
   const setMode = useOnchainStore((s) => s.setMode);
   const history = useOnchainStore((s) => s.history);
@@ -60,33 +64,11 @@ export function OnchainPage() {
     const v = value.trim();
     if (!v) return;
     useOnchainStore.getState().pushHistory(v, n);
-    setParams(n ? { q: v, net: n } : { q: v });
+    setParams(n ? { tab: 'explorer', q: v, net: n } : { tab: 'explorer', q: v });
   };
 
   return (
-    <div className="onchain">
-      <div className="page-head">
-        <div>
-          <h1>On-chain</h1>
-          <p>Search transactions, wallets, blocks, tokens and contracts across {NETWORKS.length} networks; follow whale and exchange flows; get alerted when they move.</p>
-        </div>
-        <div className="oc-mode">
-          <Segmented<DataMode>
-            ariaLabel="Data source"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'sim', label: 'Simulated', title: 'Deterministic simulated chain data — works offline' },
-              { value: 'live', label: 'Live RPC · beta', title: 'Real lookups through public RPC endpoints (no API keys)' },
-            ]}
-          />
-          <span className={`oc-mode-badge ${mode}`} data-testid="oc-mode-badge">
-            {mode === 'live' ? <Radio size={12} /> : <FlaskConical size={12} />}
-            {mode === 'live' ? 'Search uses live public RPC · flows below are simulated' : 'Simulated data — not real chain activity'}
-          </span>
-        </div>
-      </div>
-
+    <div className="onchain explorer" data-testid="explorer">
       <section className="panel oc-search-panel" data-testid="oc-search">
         <form
           className="oc-search"
@@ -106,11 +88,17 @@ export function OnchainPage() {
             data-testid="oc-search-input"
           />
           {draft && (
-            <button type="button" className="oc-icon" aria-label="Clear" onClick={() => setParams({})}>
+            <button type="button" className="oc-icon" aria-label="Clear" onClick={() => setParams({ tab: 'explorer' })}>
               <X size={13} />
             </button>
           )}
-          <select className="input oc-select" value={net ?? ''} onChange={(e) => setParams(q ? (e.target.value ? { q, net: e.target.value } : { q }) : e.target.value ? { net: e.target.value } : {})} aria-label="Network filter" data-testid="oc-net-filter">
+          <select
+            className="input oc-select"
+            value={net ?? ''}
+            onChange={(e) => setParams({ tab: 'explorer', ...(q ? { q } : {}), ...(e.target.value ? { net: e.target.value } : {}) })}
+            aria-label="Network filter"
+            data-testid="oc-net-filter"
+          >
             <option value="">All networks</option>
             {NETWORKS.map((n) => (
               <option key={n.id} value={n.id}>
@@ -162,13 +150,22 @@ export function OnchainPage() {
             </span>
           )}
         </div>
-        <div className="oc-net-strip" aria-label="Supported networks">
-          {NETWORKS.map((n) => (
-            <span key={n.id} className="oc-net-cap" title={`${n.name}: ${[n.caps.tokens && 'tokens', n.caps.contracts && 'contracts', n.caps.holders && 'holder data'].filter(Boolean).join(', ') || 'native transfers only'}${mode === 'live' ? (n.rpc ? ' · live via public RPC' : ' · not available live') : ''}`}>
-              <NetBadge id={n.id} compact />
-              {mode === 'live' && !n.rpc && <span className="faint">sim only</span>}
-            </span>
-          ))}
+        <div className="oc-source">
+          <Segmented<DataMode>
+            ariaLabel="Data source"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'sim', label: 'Simulated', title: 'Deterministic simulated chain data — works offline' },
+              { value: 'live', label: 'Live RPC · beta', title: 'Real lookups through public RPC endpoints (no API keys)' },
+            ]}
+          />
+          <span className={`oc-mode-badge ${mode}`} data-testid="oc-mode-badge">
+            {mode === 'live' ? <Radio size={12} /> : <FlaskConical size={12} />}
+            {mode === 'live' ? 'Lookups use live public RPC' : 'Simulated data, not real chain activity'}
+          </span>
+          <span className="spacer" />
+          <span className="faint">{NETWORKS.length} networks</span>
         </div>
       </section>
 
@@ -178,15 +175,11 @@ export function OnchainPage() {
         </div>
       )}
 
-      <div className="oc-grid-main">
-        <div className="oc-col-wide">
-          <FlowMonitor />
-        </div>
-        <div className="oc-col-side">
+      <div className="explorer-grid">
+        <div id="alerts">
           <OnchainAlerts />
-          <NetflowChart />
-          <FeeMonitor />
         </div>
+        <FeeMonitor />
       </div>
     </div>
   );

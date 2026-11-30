@@ -1,4 +1,4 @@
-import { BarChart3, Blocks, Handshake, LayoutDashboard, Users, type LucideIcon } from 'lucide-react';
+import { Handshake, LayoutDashboard, Radar, Users, type LucideIcon } from 'lucide-react';
 import type { Scope } from '@/workspace/types';
 
 /**
@@ -7,8 +7,7 @@ import type { Scope } from '@/workspace/types';
  */
 export const NAV: { to: string; key: string; label: string; icon: LucideIcon; scope?: Scope }[] = [
   { to: '/terminal', key: 'F1', label: 'Terminal', icon: LayoutDashboard, scope: 'terminal' },
-  { to: '/discovery', key: 'F2', label: 'Data & Discovery', icon: BarChart3, scope: 'discovery' },
-  { to: '/onchain', key: 'F3', label: 'On-chain', icon: Blocks },
+  { to: '/discovery', key: 'F2', label: 'Discovery', icon: Radar },
   { to: '/community', key: 'F5', label: 'Community', icon: Users, scope: 'community' },
   { to: '/otc', key: 'F6', label: 'OTC Desk', icon: Handshake, scope: 'otc' },
 ];
@@ -17,7 +16,7 @@ export const ACCOUNT_NAV = { to: '/account', key: 'F7', label: 'Account' };
 
 /** Pages that are not docked workspaces: their title for the tab strip. */
 export const PAGE_TITLES: Record<string, string> = {
-  '/onchain': 'On-chain',
+  '/discovery': 'Discovery',
   '/account': 'Account',
   '/get-studio': 'Aztex Studio',
 };

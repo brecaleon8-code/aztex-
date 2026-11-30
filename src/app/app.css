@@ -68,25 +68,6 @@
   box-shadow: none;
 }
 
-.acct {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  white-space: nowrap;
-}
-.acct-cell {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 0;
-  line-height: 1.2;
-}
-.acct-cell .num {
-  font-size: 12.5px;
-}
-.acct-eq {
-  font-weight: 600;
-  color: var(--text);
-}
 .gas {
   display: flex;
   align-items: center;
@@ -217,17 +198,6 @@
 }
 
 /* ── Top bar contents: command line + account strip share the one row ──────────────────── */
-.topbar .cli {
-  flex: 0 1 440px;
-  min-width: 220px;
-  height: 32px;
-}
-.topbar .acct {
-  gap: 16px;
-}
-.topbar .acct-cell .label {
-  font-size: 10.5px;
-}
 
 /* ── Bottom bar: page tabs (left) · fee tier, network fees, feed, clock (right) ────────── */
 .bottombar {

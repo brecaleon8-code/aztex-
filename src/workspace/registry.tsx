@@ -76,4 +76,4 @@ export const REGISTRY: Record<WindowType, WindowDef> = {
 
 /** Windows offered in the Add window menu per route (any window can be docked anywhere). */
 export const WINDOW_GROUPS: WindowDef['group'][] = ['Market data', 'Trading', 'Research', 'Social'];
-export const SCOPE_LABEL: Record<Scope, string> = { terminal: 'Terminal', discovery: 'Data & Discovery', community: 'Community', otc: 'OTC Desk' };
+export const SCOPE_LABEL: Record<Scope, string> = { terminal: 'Terminal', community: 'Community', otc: 'OTC Desk' };

@@ -1,69 +1,231 @@
-.acct-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: var(--gap);
-  align-items: start;
+/* ── Account: calm cards, one column of reading order ──────────────────────────────────── */
+.acct-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
 }
-.acct-console {
-  grid-column: 1 / -1;
+.acct-card {
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
 }
-/* Fees spans both left-hand rows so Deposit history tucks straight under Balances (no gap). */
-.acct-fees {
-  grid-row: span 2;
+.acct-title {
+  margin: 0 0 14px;
+  color: var(--text);
+  font: 600 14px var(--font-ui);
 }
-@media (max-width: 1100px) {
-  .acct-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .acct-fees {
-    grid-row: auto;
-  }
+.ao-label {
+  color: var(--text-faint);
+  font-size: 12px;
 }
-.bal-summary {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+.acct-overview {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.ao-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 260px;
+}
+.ao-total {
+  color: var(--text);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.ao-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin-top: 6px;
+  color: var(--text);
+  font-size: 13px;
+}
+.ao-side {
+  display: flex;
+  align-items: center;
   gap: 12px;
 }
-.bal-summary > div {
+.ao-tier {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ao-tier:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.ao-tier.lp,
+.ao-tier.partner {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.acct-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+@media (max-width: 1000px) {
+  .acct-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.acct-list {
+  display: flex;
+  flex-direction: column;
+}
+.al-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto 104px;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13px;
+}
+.al-row:first-child {
+  border-top: 0;
+}
+.al-row.dep {
+  grid-template-columns: 64px minmax(0, 1fr) auto 150px;
+}
+.al-sym {
+  color: var(--text);
+  font-weight: 600;
+}
+.al-sub {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.al-val {
+  color: var(--text);
+  text-align: right;
+}
+.al-act {
+  display: flex;
+  justify-content: flex-end;
+}
+.acct-empty {
+  margin: 10px 0 0;
+  color: var(--text-faint);
+  font-size: 12.5px;
+}
+.af-tier {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--panel-alt);
+}
+.af-name {
+  color: var(--text);
+  font: 600 17px var(--font-ui);
+}
+.af-blurb {
+  margin-top: 2px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.af-rates {
+  display: flex;
+  gap: 20px;
+}
+.af-rates > span {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  text-align: right;
 }
-.bal-big {
-  font-size: 20px;
+.af-rates b {
+  color: var(--text);
+  font-size: 15px;
   font-weight: 600;
 }
-.tier-card {
+.af-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 12px 2px 16px;
+  font-size: 13px;
+}
+.acct-more {
+  margin-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 10px;
+}
+.acct-more > summary,
+.acct-console > summary {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: var(--radius-lg);
-  background: var(--panel-alt);
-  border: 1px solid var(--border-soft);
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  cursor: pointer;
+  list-style: none;
 }
-.tier-icon {
-  width: 36px;
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  background: var(--royal);
-  color: #fff;
+.acct-more > summary::-webkit-details-marker,
+.acct-console > summary::-webkit-details-marker {
+  display: none;
 }
-.tier-name {
-  font-size: 16px;
-  font-weight: 650;
+.acct-more > summary svg,
+.acct-console > summary svg {
+  transition: transform var(--t-fast) var(--ease);
+  transform: rotate(-90deg);
 }
-.tier-rates {
-  display: flex;
-  gap: 16px;
+.acct-more[open] > summary svg,
+.acct-console[open] > summary svg {
+  transform: none;
 }
-.tier-rates > div {
+.acct-console > summary .acct-title {
+  margin: 0;
+}
+.acct-console[open] > summary {
+  margin-bottom: 12px;
+}
+.af-tiers {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  margin-top: 10px;
+}
+.af-tier-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 70px 90px;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.af-tier-row .mono {
+  text-align: right;
+}
+.af-tier-row.current {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.af-note {
+  margin: 8px 0 0;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.5;
 }
 .tier-stats {
   margin: 10px 2px;

@@ -19,10 +19,12 @@ interface WalletState {
   balance: number;
   /** Non-USDT crypto balances (from deposits), by symbol. */
   holdings: Record<string, number>;
+  /** What each holding cost in USD when it arrived (for P/L in the portfolio). */
+  basis: Record<string, number>;
   deposits: DepositRecord[];
   upsertDeposit: (d: DepositRecord) => void;
-  /** Credit an arrived deposit: USDT to the trading balance, everything else to holdings. */
-  credit: (asset: string, amount: number) => void;
+  /** Credit an arrived deposit: USDT to the trading balance, everything else to holdings (at `price`, its cost). */
+  credit: (asset: string, amount: number, price?: number) => void;
   /** Move `amount` of a holding into USDT at `proceeds` (already net of fees). */
   convert: (asset: string, amount: number, proceeds: number) => boolean;
   deposit: (amount: number) => boolean;
@@ -42,17 +44,33 @@ export const useWalletStore = create<WalletState>()(
     (set, get) => ({
       balance: STARTING_BALANCE,
       holdings: {},
+      basis: {},
       deposits: [],
       upsertDeposit: (d) => set((s) => ({ deposits: s.deposits.some((x) => x.id === d.id) ? s.deposits.map((x) => (x.id === d.id ? d : x)) : [d, ...s.deposits].slice(0, 50) })),
-      credit: (asset, amount) =>
-        set((s) => (asset === 'USDT' ? { balance: s.balance + amount } : { holdings: { ...s.holdings, [asset]: (s.holdings[asset] ?? 0) + amount } })),
+      credit: (asset, amount, price) =>
+        set((s) => {
+          if (asset === 'USDT') return { balance: s.balance + amount };
+          const holdings = { ...s.holdings, [asset]: (s.holdings[asset] ?? 0) + amount };
+          // Cost is only known when every unit's price is: a holding from before tracking stays unknown.
+          const known = price != null && Number.isFinite(price) && (s.holdings[asset] == null || s.basis[asset] != null);
+          const basis = { ...s.basis };
+          if (known) basis[asset] = (basis[asset] ?? 0) + amount * price;
+          else delete basis[asset];
+          return { holdings, basis };
+        }),
       convert: (asset, amount, proceeds) => {
         const have = get().holdings[asset] ?? 0;
         if (!(amount > 0) || amount > have + 1e-12) return false;
         set((s) => {
           const holdings = { ...s.holdings, [asset]: have - amount };
-          if (holdings[asset] < 1e-12) delete holdings[asset];
-          return { holdings, balance: s.balance + proceeds };
+          const basis = { ...s.basis };
+          // Selling part of a holding takes the same part of its cost with it.
+          if (basis[asset] != null) basis[asset] = basis[asset] * (1 - amount / have);
+          if (holdings[asset] < 1e-12) {
+            delete holdings[asset];
+            delete basis[asset];
+          }
+          return { holdings, basis, balance: s.balance + proceeds };
         });
         return true;
       },

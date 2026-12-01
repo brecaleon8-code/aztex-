@@ -1,6 +1,6 @@
 import { Modal } from '@/components/ui/Modal';
 import { useUiStore } from '@/stores/useUiStore';
-import { MOD_KEY } from './CommandPalette';
+import { MOD_KEY } from './shell/searchCommands';
 import './shortcuts.css';
 
 const GROUPS: { title: string; keys: [string, string][] }[] = [
@@ -10,8 +10,7 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
       ['F1 · F2 · F5 · F6', 'Terminal · Discovery · Community · OTC'],
       ['F7', 'Account'],
       ['F4', 'Aztex Studio (own window)'],
-      ['/', 'Search symbols, windows and commands'],
-      [MOD_KEY, 'Command palette'],
+      [`/ · ${MOD_KEY}`, 'Search symbols, windows, pages and commands'],
       ['Alt+N', 'News & events window'],
       ['?', 'This sheet'],
     ],

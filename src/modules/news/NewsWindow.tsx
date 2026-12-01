@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { CalendarClock, Percent, Search, X } from 'lucide-react';
+import { CalendarClock, PanelLeft, PanelRight, Percent, Search, X } from 'lucide-react';
 import { useNewsStore } from '@/stores/useNewsStore';
 import { fmtTime } from '@/lib/format';
 import { Segmented } from '@/components/ui/Segmented';
 import { Calendar, useNow } from '@/app/NewsDock';
-import { useSetWindowSymbol, useWindowSettings, useWindowSymbol } from '@/workspace/WindowContext';
+import { useSetWindowSymbol, useWindow, useWindowSettings, useWindowSymbol } from '@/workspace/WindowContext';
+import { useWorkspaceStore } from '@/workspace/useWorkspaceStore';
+import type { DockSide } from '@/stores/useNewsStore';
 import './news.css';
 
 type View = 'wire' | 'calendar';
@@ -39,6 +41,12 @@ export function NewsWindow() {
     return stories.filter((s) => (!linkedOnly || s.symbols.includes(symbol)) && (!t || s.headline.toLowerCase().includes(t) || s.source.toLowerCase().includes(t) || s.symbols.some((x) => x.toLowerCase() === t)));
   }, [stories, linkedOnly, symbol, q]);
   const strip = useMemo(() => events.filter((e) => !linkedOnly || e.symbol === symbol).slice(0, 12), [events, linkedOnly, symbol]);
+  const win = useWindow();
+  // Pinning moves the news out of the layout and onto that edge of the screen, on every page.
+  const pin = (side: DockSide) => {
+    useNewsStore.getState().pinTo(side);
+    if (win) useWorkspaceStore.getState().closeWindow(win.id);
+  };
   return (
     <div className="nw" data-testid="news">
       <div className="nw-bar">
@@ -69,6 +77,14 @@ export function NewsWindow() {
         )}
         <span className="spacer" />
         <span className="faint nw-count">{view === 'calendar' ? 'economic & crypto calendar · UTC' : `${shown.length} ${shown.length === 1 ? 'story' : 'stories'} · simulated wire`}</span>
+        <span className="nw-pin" role="group" aria-label="Pin news to the side of the screen">
+          <button className="cw-btn" onClick={() => pin('left')} title="Pin to the left of the screen" aria-label="Pin news to the left of the screen" data-testid="news-pin-left">
+            <PanelLeft size={13} />
+          </button>
+          <button className="cw-btn" onClick={() => pin('right')} title="Pin to the right of the screen" aria-label="Pin news to the right of the screen" data-testid="news-pin-right">
+            <PanelRight size={13} />
+          </button>
+        </span>
       </div>
       {view === 'calendar' ? (
         <div className="news-dock nw-cal" data-testid="news-calendar-view">

@@ -17,6 +17,7 @@ import {
   Rows3,
   Activity,
   Waves,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { WINDOW_TITLES, LINKABLE } from './layoutModel';
@@ -30,6 +31,7 @@ const discovery = () => import('@/modules/discovery/windows');
 const community = () => import('@/modules/community/windows');
 const otc = () => import('@/modules/otc/windows');
 const news = () => import('@/modules/news/NewsWindow');
+const account = () => import('@/modules/account/Portfolio');
 
 export interface WindowDef {
   type: WindowType;
@@ -64,6 +66,7 @@ export const REGISTRY: Record<WindowType, WindowDef> = {
   ticket: def('ticket', SquarePen, 'Trading', named(terminal, 'TicketWindow')),
   blotter: def('blotter', ReceiptText, 'Trading', named(terminal, 'BlotterWindow')),
   pnl: def('pnl', Activity, 'Trading', named(terminal, 'PnlWindow')),
+  portfolio: def('portfolio', Wallet, 'Trading', named(account, 'PortfolioWindow')),
   otc: def('otc', Handshake, 'Trading', named(otc, 'OtcWindow')),
   news: def('news', Newspaper, 'Research', named(news, 'NewsWindow')),
   comparison: def('comparison', LineChart, 'Research', named(discovery, 'ComparisonWindow')),

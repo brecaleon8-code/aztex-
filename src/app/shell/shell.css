@@ -9,13 +9,18 @@
   overflow: hidden;
   background: var(--bg);
 }
+/* Rail · news pinned left · the app · news pinned right (the news panel is on one side or none). */
 .shell-mid {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+  display: flex;
   min-height: 0;
+}
+.shell-mid > .app-rail {
+  flex: none;
+  width: 48px;
 }
 .shell-main {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -238,22 +243,6 @@
   top: 36px;
   right: 0;
 }
-.st-palette {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-faint);
-}
-.st-palette:hover {
-  color: var(--text);
-  border-color: var(--line-strong);
-}
-.st-palette kbd,
 .usearch-key {
   font: 500 10.5px var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -338,9 +327,33 @@
   top: 32px;
   left: 0;
   right: 0;
-  max-height: 60vh;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 64vh;
+  padding: 0;
+  overflow: hidden;
   z-index: 200;
+}
+.usearch-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px;
+}
+.usearch-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-faint);
+  font-size: 11px;
+}
+.usearch-foot kbd {
+  font: 500 10px var(--font-ui);
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 .usearch-label {
   display: inline-flex;

@@ -582,7 +582,7 @@ test.describe('Docked workspace', () => {
     await expect(page.locator('.dock-host').getByTestId('win-orderbook')).toBeVisible();
   });
 
-  test('top search: "/" focuses it; symbols, windows and commands; Ctrl+K palette', async ({ page }) => {
+  test('one search field: "/" and Ctrl+K focus it; symbols, windows, pages and commands', async ({ page }) => {
     await freshTerminal(page);
     await page.keyboard.press('/');
     const search = page.getByRole('combobox', { name: 'Search symbols, windows and commands' });
@@ -605,10 +605,23 @@ test.describe('Docked workspace', () => {
     await page.getByRole('group', { name: 'Blotter view' }).getByRole('button', { name: /Positions/ }).click();
     await expect(page.getByTestId('position-row')).toHaveCount(1);
 
-    await page.keyboard.press('Control+k');
-    await expect(page.getByTestId('command-palette')).toBeVisible();
-    await page.keyboard.press('Escape');
+    // Ctrl+K goes to the same field: there is no second search box or palette. Before typing it
+    // suggests pages, tabs and common actions; it finds actions and windows by name too.
+    await expect(page.getByTestId('palette-trigger')).toHaveCount(0);
     await expect(page.getByTestId('command-palette')).toHaveCount(0);
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeFocused();
+    await expect(page.getByTestId('search-results')).toContainText('Discovery');
+    await expect(page.getByTestId('search-results')).toContainText('Portfolio');
+    await search.fill('pin news right');
+    await expect(page.getByTestId('search-news-right')).toBeVisible();
+    await search.fill('add order flow window');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('win-flow')).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Control+k');
+    await expect(search).not.toBeFocused();
   });
 
   test('dense tables: Monitor columns sort, flash on change, pick columns; Blotter tabs sort too', async ({ page }) => {
@@ -774,6 +787,42 @@ test.describe('Docked workspace — drawing board', () => {
     await expect.poll(() => box(page, 'chart')).toMatchObject({ x: c.x, y: c.y, w: c.w, h: c.h });
   });
 
+  test('right-click the board: add any window right where you clicked; layouts when empty; windows keep their own menus', async ({ page }) => {
+    await freshTerminal(page, 'My board');
+    const vp = page.getByTestId('board-viewport');
+    const r = (await vp.boundingBox())!;
+    await page.mouse.click(r.x + 300, r.y + 200, { button: 'right' });
+    const menu = page.getByTestId('board-menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByTestId('bm-start-tpl-trading')).toBeVisible(); // empty board: layouts too
+    await expect(menu).toContainText('Market data');
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+
+    await page.mouse.click(r.x + 300, r.y + 200, { button: 'right' });
+    await menu.getByTestId('bm-add-news').click();
+    await expect(menu).toHaveCount(0);
+    await expect(win(page, 'news')).toBeVisible();
+    const n = await box(page, 'news');
+    expect(Math.abs(n.x - 300)).toBeLessThanOrEqual(8);
+    expect(Math.abs(n.y - 200)).toBeLessThanOrEqual(8);
+
+    // Near the bottom-right corner: the menu stays on screen and the window stays on the board.
+    await page.mouse.click(r.x + r.width - 20, r.y + r.height - 20, { button: 'right' });
+    const m = (await menu.boundingBox())!;
+    expect(m.x + m.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect(m.y + m.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    await expect(menu.getByTestId('bm-start-tpl-trading')).toHaveCount(0); // not empty any more
+    await menu.getByTestId('bm-add-chart').click();
+    const c = await box(page, 'chart');
+    expect(c.x + c.w).toBeLessThanOrEqual(r.width);
+    expect(c.y + c.h).toBeLessThanOrEqual(r.height);
+
+    // Right-clicking inside a window is that window's business.
+    await win(page, 'news').getByTestId('bw-head').click({ button: 'right' });
+    await expect(menu).toHaveCount(0);
+  });
+
   test('start a board from a layout, or turn a tiled layout into a board; save it and reopen it', async ({ page }) => {
     await freshTerminal(page, 'My board');
     await page.getByTestId('be-start-tpl-monitoring').click();
@@ -801,7 +850,7 @@ test.describe('Docked workspace — drawing board', () => {
   });
 });
 
-test('pro polish: command palette, sparklines, risk panel, countdown, resting-order markers, R multiple', async ({ page }) => {
+test('pro polish: Ctrl+K search, sparklines, risk panel, countdown, resting-order markers, R multiple', async ({ page }) => {
   await freshTerminal(page);
   await expect(page.getByTestId('price-chart')).toBeVisible();
 
@@ -831,15 +880,16 @@ test('pro polish: command palette, sparklines, risk panel, countdown, resting-or
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('position-r').first()).toContainText('R');
 
-  // Command palette: fuzzy jump to a symbol, then add a window.
+  // Ctrl+K into the top search: fuzzy jump to a symbol, then add a window.
+  const search = page.getByRole('combobox', { name: 'Search symbols, windows and commands' });
   await page.keyboard.press('Control+k');
-  await expect(page.getByTestId('command-palette')).toBeVisible();
-  await page.getByLabel('Command palette search').fill('sol');
+  await expect(search).toBeFocused();
+  await search.fill('sol');
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('command-palette')).toHaveCount(0);
+  await expect(search).not.toBeFocused();
   await expect(page.getByTestId('chart-window')).toContainText('SOL');
-  await page.getByTestId('palette-trigger').click();
-  await page.getByLabel('Command palette search').fill('add order flow window');
+  await page.keyboard.press('Control+k');
+  await search.fill('add order flow window');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('win-flow')).toBeVisible();
 });
@@ -1091,6 +1141,92 @@ test.describe('Charts & execution', () => {
   });
 });
 
+test('portfolio: every asset valued live with its share and P/L, on the Account page and as a board window', async ({ page }) => {
+  await page.goto('/terminal');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('aztex.wallet', JSON.stringify({ state: { balance: 20000, holdings: { SOL: 40, USDC: 1500 }, basis: { SOL: 4000, USDC: 1500 }, deposits: [] }, version: 0 }));
+  });
+  await page.goto('/terminal');
+  await expect(page.getByTestId('board-empty')).toBeVisible();
+  const search = page.getByRole('combobox', { name: 'Search symbols, windows and commands' });
+  await page.keyboard.press('/');
+  await search.fill('buy 0.5 eth');
+  await search.press('Enter');
+  await expect(page.getByTestId('toast').filter({ hasText: 'BUY 0.5' })).toBeVisible();
+
+  // The profile menu (and the search) lead to it.
+  await page.getByTestId('account-menu').click();
+  await page.getByTestId('menu-portfolio').click();
+  await expect(page).toHaveURL(/\/account#portfolio$/);
+  const pf = page.getByTestId('portfolio');
+  await expect(pf).toBeVisible();
+  // Largest first, cash included; the open ETH position is filed under ETH.
+  await expect(pf.getByTestId('holding-USDT')).toBeVisible();
+  await expect(pf.getByTestId('holding-SOL')).toContainText('40.00');
+  await expect(pf.getByTestId('holding-ETH')).toContainText('Long 0.5');
+  await expect(pf.getByTestId('holding-USDC')).toContainText('1.00');
+  const first = await pf.locator('[data-testid^="holding-"]').first().getAttribute('data-testid');
+  expect(first).toBe('holding-USDT');
+  // One bar part per asset (four here), shares adding up to 100%.
+  await expect(pf.getByTestId('pf-bar').locator('.pf-seg')).toHaveCount(4);
+  const shares = await pf.locator('[data-testid^="holding-"] .pf-share').allInnerTexts();
+  expect(shares.reduce((t, x) => t + parseFloat(x), 0)).toBeGreaterThan(99.5);
+  // The total is the same number as the wallet in the top bar.
+  await expect
+    .poll(async () => {
+      const [a, b] = await Promise.all([pf.getByTestId('pf-total').innerText(), page.getByTestId('wallet-menu').locator('.num').innerText()]);
+      return a.replace('$', '') === b;
+    })
+    .toBe(true);
+  // Hovering a part names it.
+  await pf.getByTestId('pf-bar').locator('.pf-seg[data-asset="SOL"]').hover();
+  await expect(pf.getByRole('tooltip')).toContainText('SOL');
+  // Trade jumps to the terminal with that symbol.
+  await pf.getByTestId('pf-trade-SOL').click();
+  await expect(page).toHaveURL(/\/terminal$/);
+
+  // As a window on the board.
+  const vp = (await page.getByTestId('board-viewport').boundingBox())!;
+  await page.mouse.click(vp.x + 40, vp.y + 40, { button: 'right' });
+  await page.getByTestId('bm-add-portfolio').click();
+  const win = page.getByTestId('portfolio-window');
+  await expect(win).toBeVisible();
+  await expect(win.getByTestId('holding-ETH')).toBeVisible();
+});
+
+test('news pins to the left or right of the screen, stays on every page, and can be switched off', async ({ page }) => {
+  await freshTerminal(page, 'Monitoring');
+  const work = page.locator('.shell-main');
+  // From the News window: pin it to the right. It leaves the layout and sits along the right edge.
+  const newsTabs = page.locator('[data-testid="win-tab"][data-type="news"]');
+  const before = await newsTabs.count();
+  await page.getByTestId('news-pin-right').first().click();
+  const dock = page.getByTestId('news-dock');
+  await expect(dock).toBeVisible();
+  await expect(dock).toHaveClass(/\bright\b/);
+  await expect.poll(() => newsTabs.count()).toBeLessThan(before);
+  expect((await dock.boundingBox())!.x).toBeGreaterThan((await work.boundingBox())!.x);
+  // It follows you to other pages and survives a reload.
+  await page.getByTestId('rail-discovery').click();
+  await expect(dock).toBeVisible();
+  await page.reload();
+  await expect(dock).toBeVisible();
+  // Swap sides from its header: now on the left, between the rail and the page.
+  await page.getByTestId('news-swap').click();
+  await expect(dock).toHaveClass(/\bleft\b/);
+  expect((await dock.boundingBox())!.x).toBeLessThan((await work.boundingBox())!.x);
+  // The profile menu switches it off (or to a side); so does the search.
+  await page.getByTestId('account-menu').click();
+  await page.getByRole('group', { name: 'News panel' }).getByRole('button', { name: 'Off' }).click();
+  await expect(dock).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Search symbols, windows and commands' }).fill('pin news right');
+  await page.keyboard.press('Enter');
+  await expect(dock).toHaveClass(/\bright\b/);
+});
+
 test.describe('Discovery · explorer and notifications', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/discovery?tab=explorer');
@@ -1307,11 +1443,11 @@ test.describe('Chart windows, layouts & apps', () => {
     const linked = page.locator('[data-testid="win-chart"][data-link="red"]').getByTestId('chart-window');
     await expect(linked).toHaveAttribute('data-symbol', 'BTC');
 
-    // Palette: DOGE in a new chart window. It opens unlinked, as a tab in the chart's stack, and takes
+    // Search (Ctrl+K): DOGE in a new chart window. It opens unlinked, as a tab in the chart's stack, and takes
     // focus. The red group keeps BTC: the ticket still trades it and the book offers to stream it back.
     await page.keyboard.press('Control+KeyK');
-    await page.getByLabel('Command palette search').fill('doge in a new chart window');
-    await page.getByTestId('command-palette').getByText('DOGE in a new chart window').click();
+    await page.getByRole('combobox', { name: 'Search symbols, windows and commands' }).fill('doge in a new chart window');
+    await page.getByTestId('search-tab-DOGE').click();
     const doge = page.locator('[data-testid="win-chart"][data-link="none"]').getByTestId('chart-window');
     await expect(doge).toHaveAttribute('data-symbol', 'DOGE');
     await expect(doge).toHaveAttribute('data-focused', 'true');
@@ -1540,8 +1676,8 @@ test.describe('TradingView-style chart tools', () => {
     await expect(page.getByTestId('theme-system')).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+KeyK');
-    await page.getByLabel('Command palette search').fill('ada in a new chart window');
-    await page.getByTestId('command-palette').getByText('ADA in a new chart window').click();
+    await page.getByRole('combobox', { name: 'Search symbols, windows and commands' }).fill('ada in a new chart window');
+    await page.getByTestId('search-tab-ADA').click();
     await expect(page.locator('[data-testid="win-chart"][data-link="none"]').getByTestId('chart-window')).toHaveAttribute('data-symbol', 'ADA');
   });
 });

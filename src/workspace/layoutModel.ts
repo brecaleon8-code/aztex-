@@ -39,6 +39,7 @@ export const WINDOW_TITLES: Record<WindowType, string> = {
   tape: 'Time & sales',
   flow: 'Order flow',
   pnl: 'P/L',
+  portfolio: 'Portfolio',
   search: 'Currency search',
 };
 

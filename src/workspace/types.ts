@@ -19,6 +19,7 @@ export type WindowType =
   | 'tape'
   | 'flow'
   | 'pnl'
+  | 'portfolio'
   | 'search';
 
 /** Link groups: windows with the same colour share one symbol. `null` = unlinked. */

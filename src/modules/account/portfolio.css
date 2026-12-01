@@ -1,0 +1,209 @@
+/* ── Portfolio: total, allocation bar, every asset ───────────────────────────────────────── */
+.pf {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  container-type: inline-size;
+}
+.pf-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+}
+.pf-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+}
+.pf-total {
+  color: var(--text);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.pf-day {
+  font-size: 13px;
+}
+.pf-stats {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+.pf-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+/* Thin segmented bar: 8px, round ends, a 2px gap between parts, no text (the rows carry it). */
+.pf-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 999px;
+}
+.pf-seg {
+  position: relative;
+  flex-basis: 0;
+  min-width: 3px;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.pf-seg:first-child {
+  border-radius: 999px 0 0 999px;
+}
+.pf-seg:last-child {
+  border-radius: 0 999px 999px 0;
+}
+.pf-seg:only-child {
+  border-radius: 999px;
+}
+.pf-seg.dim {
+  opacity: 0.3;
+}
+/* Hit area taller than the 8px mark. */
+.pf-seg::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+.pf-tip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-solid);
+  box-shadow: var(--pop-shadow);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Assets */
+.pf-table {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+.pf-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.6fr) minmax(110px, 1.2fr) minmax(80px, 0.9fr) 72px minmax(90px, 1fr) 60px minmax(80px, 0.9fr) 168px;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 6px;
+}
+.pf-row.pf-th {
+  min-height: 30px;
+  border-top: 0;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+.pf-row:not(.pf-th).hl {
+  background: var(--hover);
+}
+.pf-row .r {
+  text-align: right;
+}
+.pf-asset {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.pf-asset b {
+  color: var(--text);
+  font-weight: 600;
+}
+.pf-name {
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pf-sw {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.pf-hold {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--text);
+}
+.pf-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--panel-alt);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.pf-val {
+  color: var(--text);
+  font-weight: 600;
+}
+.pf-act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* In a window: total and bar on top, a tighter table; narrow windows drop price and P/L. */
+.pf-win {
+  height: 100%;
+  overflow-y: auto;
+  padding: 12px 12px 8px;
+}
+.pf.compact {
+  gap: 12px;
+}
+.pf.compact .pf-total {
+  font-size: 22px;
+}
+.pf.compact .pf-row {
+  grid-template-columns: minmax(90px, 1.3fr) minmax(80px, 1fr) minmax(70px, 0.9fr) 64px minmax(80px, 1fr) 52px minmax(70px, 0.9fr);
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.pf.compact .pf-name {
+  display: none;
+}
+@container (max-width: 560px) {
+  .pf-row,
+  .pf.compact .pf-row {
+    grid-template-columns: minmax(80px, 1.2fr) minmax(70px, 1fr) 60px minmax(70px, 1fr) 48px;
+  }
+  .pf-c-price,
+  .pf-c-pnl,
+  .pf-name,
+  .pf-act {
+    display: none;
+  }
+}
+.pf-label {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.pf-empty {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--text-faint);
+  font-size: 13px;
+}

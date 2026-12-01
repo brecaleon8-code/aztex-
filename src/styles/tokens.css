@@ -53,10 +53,24 @@
   --btn-tint: rgba(255, 255, 255, 0.04);
   --seg-thumb: rgba(255, 255, 255, 0.085);
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  /* Portfolio allocation: blue, orange, violet, yellow, magenta (no green/red, which mean P/L here),
+     stepped for the dark surface; checked for colour-blind separation and contrast. */
+  --alloc-1: #338ced;
+  --alloc-2: #e76624;
+  --alloc-3: #9887ef;
+  --alloc-4: #d28e05;
+  --alloc-5: #e24d8b;
+  --alloc-other: #4b4f57;
   color-scheme: dark;
 }
 
 [data-theme='light'] {
+  --alloc-1: #257de0;
+  --alloc-2: #f47230;
+  --alloc-3: #6a4ce2;
+  --alloc-4: #f2a600;
+  --alloc-5: #ee7fac;
+  --alloc-other: #b9bcc2;
   --bg: #ecece8; /* warm paper, from the logo artwork (#F4F4F0) */
   --bg2: #f7f7f4;
   --panel: #ffffff;

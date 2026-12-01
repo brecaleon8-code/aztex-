@@ -203,3 +203,12 @@
   background: transparent;
   z-index: auto;
 }
+
+/* Pin the news to the left or right edge of the screen. */
+.nw-pin {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line-soft);
+}

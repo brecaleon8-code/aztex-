@@ -40,6 +40,8 @@ interface NewsState {
   toggleDock: () => void;
   setPinned: (v: boolean) => void;
   setSide: (s: DockSide) => void;
+  /** Show the news panel on that side of the screen. */
+  pinTo: (s: DockSide) => void;
   setCollapsed: (v: boolean) => void;
   setWidth: (w: number) => void;
   setTab: (t: NewsTab) => void;
@@ -83,6 +85,7 @@ export const useNewsStore = create<NewsState>()(
       toggleDock: () => set((s) => (s.pinned && !s.collapsed ? { pinned: false } : { pinned: true, collapsed: false, lastSeen: Date.now() })),
       setPinned: (pinned) => set(pinned ? { pinned, collapsed: false, lastSeen: Date.now() } : { pinned }),
       setSide: (side) => set({ side }),
+      pinTo: (side) => set({ side, pinned: true, collapsed: false, lastSeen: Date.now() }),
       setCollapsed: (collapsed) => set(collapsed ? { collapsed } : { collapsed, lastSeen: Date.now() }),
       setWidth: (w) => set({ width: Math.round(Math.min(DOCK_MAX_W, Math.max(DOCK_MIN_W, w))) }),
       setTab: (tab) => set({ tab }),

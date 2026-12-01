@@ -63,7 +63,7 @@ Market and marketable orders, closes, flattens and TWAP slices pay taker; restin
 
 The terminal opens on **My board**: a plain canvas where you build your own terminal. Windows sit exactly where you put them and stay there.
 
-- **Add windows** from the **Library** (button in the tab strip): drag a window onto the board and drop it where you want it, or click it to drop it in the first free spot. An empty board offers the usual starters (Chart, Monitor, Order ticket, Scanner, News) and can start from the Monitoring or Trading layout.
+- **Add windows** by **right-clicking the board**: a menu of every window, grouped, adds the one you pick right where you clicked (its top-left corner there, kept on the board); on an empty board it also offers the Monitoring and Trading layouts. Or use the **Library** (button in the tab strip): drag a window onto the board and drop it where you want it, or click it to drop it in the first free spot. An empty board offers the usual starters (Chart, Monitor, Order ticket, Scanner, News). Right-clicking inside a window keeps that window's own menu (the chart's quick actions, for one).
 - **Move** a window by its header; **resize** it from any edge or corner. Windows snap to an 8px grid and line up with their neighbours (aligned, or side by side with an 8px gap), with accent guide lines while you drag; the dot grid only shows while something is moving. Hold **Alt** to place freely. Arrow keys nudge a window whose header has focus (Shift: further).
 - **Overlap freely:** clicking a window brings it to the front. **Maximize** (button or double-click the header) fills the board; Esc restores. Close with ×.
 - **The board is the screen:** it never scrolls. Windows stop at its edges when moved, resized, nudged or dropped, and new windows are sized to fit.
@@ -80,7 +80,7 @@ Terminal, Community and OTC are multi-window workspaces in the style of a profes
 
 **Shell, the same on every route**
 
-- **Top bar (40px):** logo mark; one search field for symbols, windows, pages and commands (`/` focuses it, results grouped under the field; type `buy 0.1 btc` and press Enter to run it, the result shows as a toast); Ctrl/⌘ K palette; the **notification bell**; the wallet with Deposit and Withdraw in its menu; the profile menu, which holds theme and layout density. (The fee tier is on the Account page; the time is in the status row.)
+- **Top bar (40px):** logo mark; **one search field** for symbols, windows, pages, workspace tabs and layouts, chart settings, actions and commands. `/` or **Ctrl/⌘ K** jumps into it (Ctrl K again leaves it); before you type it suggests pages, your tabs and common actions; results are grouped under the field, best match first; type `buy 0.1 btc` and press Enter to run it (the result shows as a toast). There is no separate palette. Then the **notification bell**; the wallet with Deposit and Withdraw in its menu; the profile menu, which holds theme and layout density. (The fee tier is on the Account page; the time is in the status row.)
 - **App rail (48px):** icons only, with tooltips; the active app gets an accent edge. Studio, Appearance and Account sit at the bottom.
 - **Workspace tabs (32px):** rename (double-click), reorder (drag), close; **+** opens a template or a saved layout; **Window** adds any window; **Layout** saves, saves as, renames, deletes or resets the current layout (a dot marks unsaved changes). Ctrl+1…9 switch tabs.
 - **Status row (24px)** along the bottom: feed, latency, order mode, clock, session and network fees. There is no separate command bar; commands run from the top search field.
@@ -169,7 +169,18 @@ The bell in the top bar collects on-chain activity you asked to hear about. Choo
 
 ## Account & profile menu
 
-The Account page (F7) is one calm column: an **overview** (total value, available / in positions / crypto, your fee tier, Add crypto), then **holdings** and **fees** side by side (current tier with maker / taker, fees paid and rebates, the partner-code box, and a folded **Compare tiers**). **Deposits** appear once you have some. The internal **partner-code console** is folded away at the bottom.
+The Account page (F7) is one calm column: the **portfolio** first, then **fees** and **deposits** side by side (current tier with maker / taker, fees paid and rebates, the partner-code box, and a folded **Compare tiers**; deposit history, or a short empty state with Add crypto). The internal **partner-code console** is folded away at the bottom.
+
+### Portfolio
+
+Everything you hold, valued at the live price (profile menu › **Portfolio**, the search, or `/account#portfolio`):
+
+- **Total value** and its **24h change**, with cash, crypto, money in positions and unrealized P/L. The total is the same number as the wallet in the top bar.
+- An **allocation bar**: one part per asset, largest first, the smallest folded into "Other" past six. Hover a part (or a row) to pick it out. Colours follow the asset, not its rank, so prices moving never repaint the others; they are blue, orange, violet, yellow and magenta, never the green / red that mean P/L here, stepped separately for light and dark and checked for colour-blind separation.
+- **Every asset**: holding (wallet quantity, and a Long / Short tag for open positions), price, 24h move, value, share and P/L. Cash (USDT) and stablecoins count at $1. P/L covers open positions, and wallet crypto against what it cost when it arrived (deposits now record their price; holdings from before show "—" rather than a guess). **Convert** sells a wallet holding into USDT at the bid; **Trade** opens the asset on the terminal.
+- It is also a **window** (Window › Portfolio, the board library or right-click), a compact version for any layout.
+
+Code: `src/lib/account/portfolio.ts` (valuation, 24h change, allocation parts; unit-tested), `src/modules/account/Portfolio.tsx`.
 
 The round icon at the top right opens the profile menu:
 
@@ -251,6 +262,8 @@ On a phone-sized screen (≤ 760 px wide, or a landscape phone), Aztex becomes a
 
 Add it from **Window › News & events**, or open the **Research** template, which links it to the chart in red.
 
+**Pin it to the side of the screen.** The window's ◧ / ◨ buttons move the news out of the layout and onto the left or right edge of the screen, where it stays on every page (Terminal, Discovery, Account…) and across reloads. The panel resizes from its inner edge, swaps sides or collapses to a slim rail from its header, and closes with ×. The profile menu has a **News panel: Off / Left / Right** switch, and the search finds "pin news left / right".
+
 - **Headlines.** A live wire covering crypto, macro, regulation, on-chain and markets news: time, source, headline and symbol tags. Clicking a tag loads that symbol into every window of the link group. **{symbol} only** keeps stories tagged with the linked symbol (a window setting, saved with the layout).
 - **Listings & funding strip.** Upcoming listings and funding prints, with countdowns.
 - **Calendar.** The economic and crypto calendar, yesterday through the next six days, in UTC:
@@ -313,8 +326,8 @@ In the wordmark, the letters and the X's centre cell use `currentColor`, so they
 
 ```
 src/
-  app/            App root, routing, palette, gas ticker, market / on-chain / news feed wiring, Studio chart requests
-    shell/        top bar + universal search, app rail, workspace tab strip, status row
+  app/            App root, routing, news panel, gas ticker, market / on-chain / news feed wiring, Studio chart requests
+    shell/        top bar + the one search field (searchCommands.tsx), app rail, workspace tab strip, status row
   workspace/      docked workspace: model, templates, LayoutRepository, link groups, dock host, window registry
   mobile/         phone app: shell + bottom tabs, Quotes/Chart/Trade/History/Menu screens, bottom sheets, phone preview
   modules/
@@ -388,7 +401,7 @@ src/
 | News wire | `terminal/News.tsx` | Simulated headlines; filter to the selected symbol. |
 
 **Pro workflow.**
-- **Command palette** (⌘K / Ctrl K, or the Ctrl K button in the top bar): fuzzy-jump to any symbol, page, workspace or panel, switch timeframe or chart style, toggle the volume profile or theme, change the data source, or flatten positions.
+- **Search** (`/` or ⌘K / Ctrl K, the field in the top bar): fuzzy-jump to any symbol, page, workspace or panel, switch timeframe or chart style, toggle the volume profile or theme, change the data source, pin the news, or flatten positions.
 - **Watchlist** rows carry a 24h sparkline (real 15m history from the active provider) and a 24h change pill, with bid/ask under the last price.
 - **Chart**: symbol watermark, a countdown to the forming candle's close under the last-price tag, resting limit orders drawn as labelled lines, and 24h high/low/volume in the header on wide screens.
 - **Order ticket** shows pre-trade risk: max loss at SL, target at TP, reward-to-risk ratio and risk as a % of equity (flagged above 2%).
@@ -409,7 +422,7 @@ src/
 
 **Workspaces.** The Terminal shows a curated set of panels per workspace so it stays data-rich without being overwhelming: **Trade** (watchlist, chart, ticket, order book, positions, orders & fills), **Order flow** (chart, book/heatmap, tape, flow stats, ticket) and **Monitor** (watchlist, positions, P/L, news). Each workspace keeps its own layout, and panels can be added or removed with **Panels**.
 
-Keyboard: **F1, F2, F5–F7** switch pages; **F4** opens Aztex Studio; **F8** or **Ctrl+,** opens chart settings; **/** focuses the search field (symbols, windows and commands); **?** lists every shortcut. Panel function codes (GP, DOM, T&S…) appear in the dense **Desktop** platform mode.
+Keyboard: **F1, F2, F5–F7** switch pages; **F4** opens Aztex Studio; **F8** or **Ctrl+,** opens chart settings; **/** or **Ctrl/⌘ K** focuses the search field (symbols, windows, pages, actions and commands); **?** lists every shortcut. Panel function codes (GP, DOM, T&S…) appear in the dense **Desktop** platform mode.
 
 ## Indicator quick edit (on the chart)
 
@@ -429,7 +442,7 @@ Edit any indicator on the chart without opening Studio:
 
 ## Renko, footprint & order-book profile
 
-Pick a style from the chart's mode menu (or the command palette):
+Pick a style from the chart's mode menu (or the search):
 
 - **Renko.** Bricks are built from closes in the classic way:
   - A brick prints when the close moves one full box beyond the last brick, so a reversal needs two boxes.

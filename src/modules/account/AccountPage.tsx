@@ -1,117 +1,40 @@
-import { useState } from 'react';
-import { ArrowRightLeft, Ban, Check, ChevronDown, Copy, KeyRound, Plus, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { Ban, Check, ChevronDown, Copy, KeyRound, Plus, ShieldCheck } from 'lucide-react';
 import { Segmented } from '@/components/ui/Segmented';
 import { NumericField } from '@/components/ui/NumericField';
 import { useWalletStore } from '@/stores/useWalletStore';
-import { usePositionStore, committedNotional } from '@/stores/usePositionStore';
-import { useMarketStore } from '@/stores/useMarketStore';
 import { useFeeStore } from '@/stores/useFeeStore';
 import { useUiStore } from '@/stores/useUiStore';
-import { priceOf, STABLES, useHoldingsValue } from '@/stores/useHoldingsValue';
 import { toast } from '@/stores/useToastStore';
-import { FEE_TIERS, feeFor, fmtRate, takerDiscountPct, type TierId } from '@/lib/account/fees';
+import { FEE_TIERS, fmtRate, takerDiscountPct, type TierId } from '@/lib/account/fees';
 import { checkFormat, codeStatus, type PartnerTier } from '@/lib/account/partnerCodes';
-import { fmtDate, fmtPrice, fmtQty, fmtTime, fmtUsd } from '@/lib/format';
+import { fmtDate, fmtQty, fmtTime, fmtUsd } from '@/lib/format';
+import { PortfolioView } from './Portfolio';
 import './account.css';
 
 /**
- * Account: what you hold and what you pay, without the noise. The overview says your total and
- * your fee tier; holdings and fees sit side by side; deposit history appears once there is some;
+ * Account: what you hold and what you pay, without the noise. The portfolio comes first (total,
+ * today's change, allocation and every asset); fees and deposit history sit side by side below;
  * the internal partner-code console is folded away at the bottom.
  */
 export function AccountPage() {
+  // Links to /account#portfolio (search, the profile menu) land on it.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [hash]);
   return (
     <div className="acct-page">
-      <Overview />
+      <section className="acct-card" id="portfolio">
+        <PortfolioView />
+      </section>
       <div className="acct-cols">
-        <Holdings />
         <Fees />
+        <Deposits />
       </div>
-      <Deposits />
       <PartnerConsole />
     </div>
-  );
-}
-
-function Overview() {
-  const balance = useWalletStore((s) => s.balance);
-  const positions = usePositionStore((s) => s.positions);
-  const holdingsValue = useHoldingsValue();
-  const tier = useFeeStore((s) => s.tier);
-  const committed = committedNotional(positions);
-  const t = FEE_TIERS[tier];
-  return (
-    <section className="acct-card acct-overview" data-testid="balances">
-      <div className="ao-main">
-        <span className="ao-label">Total value</span>
-        <span className="ao-total mono">${fmtUsd(balance + committed + holdingsValue)}</span>
-        <div className="ao-split">
-          <span>
-            <span className="ao-label">Available</span> <span className="mono">{fmtUsd(balance)} USDT</span>
-          </span>
-          <span>
-            <span className="ao-label">In positions</span> <span className="mono">{fmtUsd(committed)}</span>
-          </span>
-          <span>
-            <span className="ao-label">Crypto</span> <span className="mono">{fmtUsd(holdingsValue)}</span>
-          </span>
-        </div>
-      </div>
-      <div className="ao-side">
-        <a href="#fees" className={`ao-tier ${tier}`} title="Your fee tier: maker / taker" data-testid="tier-chip">
-          {t.label} · {fmtRate(t.maker)} / {fmtRate(t.taker)}
-        </a>
-        <button className="btn primary" onClick={() => useUiStore.getState().openDeposit()} data-testid="acct-add-crypto">
-          <Plus size={14} /> Add crypto
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function Holdings() {
-  const balance = useWalletStore((s) => s.balance);
-  const holdings = useWalletStore((s) => s.holdings);
-  const assets = useMarketStore((s) => s.assets);
-  const tier = useFeeStore((s) => s.tier);
-  const rows = Object.entries(holdings).filter(([, q]) => q > 0);
-
-  const convert = (sym: string, qty: number) => {
-    const px = STABLES.has(sym) ? 1 : assets[sym].bid;
-    const gross = qty * px;
-    const fee = feeFor(gross, tier, 'taker');
-    if (useWalletStore.getState().convert(sym, qty, gross - fee)) {
-      toast({ kind: 'success', title: `Converted ${sym} → USDT`, detail: `${fmtQty(qty)} ${sym} @ ${fmtPrice(px)} = ${fmtUsd(gross - fee)} USDT · fee ${fmtUsd(fee)}` });
-    }
-  };
-
-  return (
-    <section className="acct-card" data-testid="holdings">
-      <h2 className="acct-title">Holdings</h2>
-      <div className="acct-list">
-        <div className="al-row">
-          <span className="al-sym">USDT</span>
-          <span className="al-sub">Trading balance</span>
-          <span className="al-val mono">{fmtUsd(balance)}</span>
-          <span className="al-act" />
-        </div>
-        {rows.map(([sym, qty]) => (
-          <div key={sym} className="al-row" data-testid={`holding-${sym}`}>
-            <span className="al-sym">{sym}</span>
-            <span className="al-sub mono">
-              {fmtQty(qty)} @ {fmtPrice(priceOf(sym, assets))}
-            </span>
-            <span className="al-val mono">{fmtUsd(qty * priceOf(sym, assets))}</span>
-            <span className="al-act">
-              <button className="btn sm ghost" onClick={() => convert(sym, qty)} title={`Sell at the bid into USDT (taker ${fmtRate(FEE_TIERS[tier].taker)})`}>
-                <ArrowRightLeft size={12} /> Convert
-              </button>
-            </span>
-          </div>
-        ))}
-      </div>
-      {rows.length === 0 && <p className="acct-empty">No crypto yet. Use Add crypto to deposit some.</p>}
-    </section>
   );
 }
 
@@ -232,10 +155,17 @@ function Fees() {
 
 function Deposits() {
   const deposits = useWalletStore((s) => s.deposits);
-  if (deposits.length === 0) return null;
   return (
     <section className="acct-card" data-testid="deposit-history">
       <h2 className="acct-title">Deposits</h2>
+      {deposits.length === 0 && (
+        <div className="acct-empty-cta">
+          <p className="acct-empty">No deposits yet. Crypto you send to your Aztex address shows up here and in your portfolio.</p>
+          <button className="btn" onClick={() => useUiStore.getState().openDeposit()}>
+            <Plus size={14} /> Add crypto
+          </button>
+        </div>
+      )}
       <div className="acct-list">
         {deposits.map((d) => (
           <div key={d.id} className="al-row dep">

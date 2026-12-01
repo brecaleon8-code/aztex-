@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { AppWindow, ChevronDown, CircleUserRound, Download, Keyboard, Plus, Search, Settings, SquareCode, Wallet } from 'lucide-react';
+import { AppWindow, ChevronDown, CircleUserRound, Download, Keyboard, PieChart, Plus, Settings, SquareCode, Wallet } from 'lucide-react';
 import { Logo } from '../Logo';
-import { MOD_KEY } from '../CommandPalette';
 import { useTickFlash } from '../useTickFlash';
 import { openStudio } from '../studioLauncher';
 import { useHoldingsValue } from '@/stores/useHoldingsValue';
@@ -11,6 +10,7 @@ import { useUiStore } from '@/stores/useUiStore';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { usePositionStore, committedNotional, totalUnrealized } from '@/stores/usePositionStore';
 import { useCommunityStore } from '@/stores/useCommunityStore';
+import { useNewsStore, type DockSide } from '@/stores/useNewsStore';
 import { useThemeStore, type Platform, type Theme } from '@/stores/useThemeStore';
 import { toast } from '@/stores/useToastStore';
 import { FEE_TIERS } from '@/lib/account/fees';
@@ -22,7 +22,8 @@ import { NotificationBell } from './NotificationBell';
 import { useDismiss } from './useDismiss';
 
 /**
- * 40px top bar: logo mark, one universal search / command field, then the notification bell, a
+ * 40px top bar: logo mark, the one search field (symbols, windows, pages, commands; / or Ctrl K),
+ * then the notification bell, a
  * compact wallet (deposit / withdraw in its menu) and the profile menu (theme, layout, account).
  * The fee tier lives on the Account page; the time is in the status row along the bottom.
  */
@@ -33,10 +34,6 @@ export function TopBar() {
         <Logo size={20} />
       </NavLink>
       <UniversalSearch />
-      <button className="st-palette" onClick={() => window.dispatchEvent(new Event('aztex:palette'))} data-testid="palette-trigger" aria-label="Open command palette" title={`Command palette (${MOD_KEY})`}>
-        <Search size={12} />
-        <kbd>{MOD_KEY}</kbd>
-      </button>
       <span className="spacer" />
       <NotificationBell />
       <WalletMenu />
@@ -140,6 +137,8 @@ function ProfileMenu() {
   const tier = useFeeStore((s) => s.tier);
   const handle = useCommunityStore((s) => s.handle);
   const { equity } = useEquity();
+  const newsPinned = useNewsStore((s) => s.pinned);
+  const newsSide = useNewsStore((s) => s.side);
   const act = (fn: () => void) => () => {
     setOpen(false);
     fn();
@@ -167,6 +166,9 @@ function ProfileMenu() {
           <button className="menu-item" onClick={act(() => navigate(ACCOUNT_NAV.to))} data-testid="menu-account">
             <CircleUserRound size={15} /> <span className="grow">Account &amp; balances</span>
             <kbd className="cm-kbd">F7</kbd>
+          </button>
+          <button className="menu-item" onClick={act(() => navigate('/account#portfolio'))} data-testid="menu-portfolio">
+            <PieChart size={15} /> <span className="grow">Portfolio</span>
           </button>
           <button className="menu-item" onClick={act(() => useUiStore.getState().openDeposit())}>
             <Plus size={15} /> <span className="grow">Add crypto</span>
@@ -201,6 +203,19 @@ function ProfileMenu() {
                 { value: 'website', label: 'Web' },
                 { value: 'mobile', label: 'Mobile' },
                 { value: 'terminal', label: 'Desktop' },
+              ]}
+            />
+          </div>
+          <div className="am-row">
+            <span className="label">News panel</span>
+            <Segmented<'off' | DockSide>
+              value={newsPinned ? newsSide : 'off'}
+              onChange={(v) => (v === 'off' ? useNewsStore.getState().setPinned(false) : useNewsStore.getState().pinTo(v))}
+              ariaLabel="News panel"
+              options={[
+                { value: 'off', label: 'Off' },
+                { value: 'left', label: 'Left' },
+                { value: 'right', label: 'Right' },
               ]}
             />
           </div>

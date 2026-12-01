@@ -22,33 +22,6 @@
   color: var(--text-faint);
   font-size: 12px;
 }
-.acct-overview {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  flex-wrap: wrap;
-}
-.ao-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 260px;
-}
-.ao-total {
-  color: var(--text);
-  font-size: 30px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.ao-split {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 22px;
-  margin-top: 6px;
-  color: var(--text);
-  font-size: 13px;
-}
 .ao-side {
   display: flex;
   align-items: center;
@@ -279,4 +252,14 @@
   background: transparent;
   padding: 0;
   font-size: 12px;
+}
+
+.acct-empty-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.acct-empty-cta .acct-empty {
+  margin: 0;
 }

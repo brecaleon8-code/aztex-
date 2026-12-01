@@ -49,6 +49,7 @@ export const DEFAULT_SIZE: Record<WindowType, { w: number; h: number }> = {
   tape: { w: 300, h: 380 },
   flow: { w: 340, h: 320 },
   pnl: { w: 460, h: 260 },
+  portfolio: { w: 620, h: 400 },
   search: { w: 400, h: 380 },
 };
 

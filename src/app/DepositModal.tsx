@@ -6,6 +6,8 @@ import { NumericField } from '@/components/ui/NumericField';
 import { DEPOSIT_ASSETS, depositAddress, type DepositAsset, type DepositNetwork } from '@/lib/account/deposit';
 import { useUiStore } from '@/stores/useUiStore';
 import { useWalletStore } from '@/stores/useWalletStore';
+import { useMarketStore } from '@/stores/useMarketStore';
+import { priceOf } from '@/stores/useHoldingsValue';
 import { ACCOUNT_ID } from '@/stores/useFeeStore';
 import { toast } from '@/stores/useToastStore';
 import { fmtQty, fmtTime, uid } from '@/lib/format';
@@ -181,7 +183,7 @@ function SimulateDeposit({ asset, network }: { asset: DepositAsset; network: Dep
       if (k >= steps) {
         clearInterval(t);
         useWalletStore.getState().upsertDeposit({ ...rec, confirmations: conf, status: 'credited' });
-        useWalletStore.getState().credit(asset.symbol, amount);
+        useWalletStore.getState().credit(asset.symbol, amount, priceOf(asset.symbol, useMarketStore.getState().assets));
         toast({ kind: 'success', title: 'Deposit credited', detail: `${fmtQty(amount)} ${asset.symbol}${asset.symbol === 'USDT' ? ' to trading balance' : ' to holdings'}` });
       } else useWalletStore.getState().upsertDeposit({ ...rec, confirmations: conf });
     }, 500);

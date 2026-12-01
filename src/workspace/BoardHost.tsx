@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { create } from 'zustand';
-import { LayoutGrid, Maximize2, Minimize2, MoreHorizontal, Plus, X } from 'lucide-react';
+import { LayoutGrid, LayoutTemplate, Maximize2, Minimize2, MoreHorizontal, Plus, X } from 'lucide-react';
 import { DEFAULT_CHART_INDICATORS } from '@/stores/useChartStore';
 import { REGISTRY, WINDOW_GROUPS } from './registry';
 import { LinkDot, LinkItems, TabTitle, WindowFrame } from './WindowChrome';
@@ -31,6 +31,7 @@ const ABOUT: Record<WindowType, string> = {
   tape: 'Every trade as it prints',
   flow: 'Buy vs sell pressure',
   pnl: 'Your P/L over time',
+  portfolio: 'Your assets, value and allocation',
   otc: 'Request quotes from OTC desks',
   news: 'Headlines, listings and calendar',
   comparison: 'Relative performance of coins',
@@ -61,6 +62,8 @@ export function BoardHost({ scope }: { scope: Scope }) {
   const [maxId, setMaxId] = useState<string | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [busy, setBusy] = useState(false);
+  // Right-click on empty board: a menu of windows to add right there.
+  const [ctx, setCtx] = useState<{ client: { x: number; y: number }; at: { x: number; y: number } } | null>(null);
   const wsId = ws?.id ?? '';
 
   useLayoutEffect(() => {
@@ -98,7 +101,19 @@ export function BoardHost({ scope }: { scope: Scope }) {
   return (
     <div className="board-host" data-testid="board" data-workspace={ws.name}>
       {library && <BoardLibrary viewport={viewport} />}
-      <div ref={viewport} className="board-viewport" data-testid="board-viewport" data-scaled={shown.scaled || undefined}>
+      <div
+        ref={viewport}
+        className="board-viewport"
+        data-testid="board-viewport"
+        data-scaled={shown.scaled || undefined}
+        onContextMenu={(e) => {
+          // Windows keep their own right-click (the chart's quick actions, for one).
+          if ((e.target as HTMLElement).closest('.bw, .be-card')) return;
+          e.preventDefault();
+          const r = e.currentTarget.getBoundingClientRect();
+          setCtx({ client: { x: e.clientX, y: e.clientY }, at: { x: e.clientX - r.left, y: e.clientY - r.top } });
+        }}
+      >
         <div className={`board-canvas ${busy ? 'show-grid' : ''}`} style={{ backgroundSize: `${GRID * 2}px ${GRID * 2}px` }}>
           {ids.map((id) => (
             <BoardWindow
@@ -121,6 +136,118 @@ export function BoardHost({ scope }: { scope: Scope }) {
         </div>
         {ids.length === 0 && <EmptyBoard wsId={ws.id} area={area} />}
       </div>
+      {ctx && <BoardMenu client={ctx.client} at={ctx.at} wsId={ws.id} empty={ids.length === 0} area={area} onClose={() => setCtx(null)} />}
+    </div>
+  );
+}
+
+/**
+ * Right-click on the board: every window, grouped, to add where you clicked (its top-left corner
+ * goes there, kept on the board), plus the library, and on an empty board the ready-made layouts.
+ */
+function BoardMenu({ client, at, wsId, empty, area, onClose }: { client: { x: number; y: number }; at: { x: number; y: number }; wsId: string; empty: boolean; area: Area; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  // Open at the cursor, flipped left / up when it would run off the screen.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const left = client.x + r.width + 8 > window.innerWidth ? Math.max(8, client.x - r.width) : client.x;
+    const top = Math.max(8, Math.min(client.y, window.innerHeight - r.height - 8));
+    setPos({ left, top });
+    el.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+  }, [client.x, client.y]);
+  useEffect(() => {
+    const down = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && onClose();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener('pointerdown', down, true);
+    window.addEventListener('keydown', key);
+    window.addEventListener('resize', onClose);
+    window.addEventListener('blur', onClose);
+    return () => {
+      document.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('resize', onClose);
+      window.removeEventListener('blur', onClose);
+    };
+  }, [onClose]);
+  const add = (type: WindowType) => {
+    onClose();
+    addToBoard(type, at);
+  };
+  // Arrow keys move through the items.
+  const onKey = (e: ReactKeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  };
+  return (
+    <div
+      ref={ref}
+      className="menu board-menu"
+      role="menu"
+      aria-label="Add to board"
+      style={pos ?? { left: client.x, top: client.y, visibility: 'hidden' }}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={onKey}
+      data-testid="board-menu"
+    >
+      <div className="bm-title">Add a window here</div>
+      <div className="bm-groups">
+        {WINDOW_GROUPS.map((g) => (
+          <section key={g} className="bm-group">
+            <div className="menu-group">{g}</div>
+            {Object.values(REGISTRY)
+              .filter((d) => d.group === g)
+              .map((d) => {
+                const Icon = d.icon;
+                return (
+                  <button key={d.type} className="menu-item" role="menuitem" onClick={() => add(d.type)} title={ABOUT[d.type]} data-testid={`bm-add-${d.type}`}>
+                    <Icon size={14} /> <span className="grow">{d.title}</span>
+                  </button>
+                );
+              })}
+          </section>
+        ))}
+      </div>
+      <div className="divider" />
+      <button
+        className="menu-item"
+        role="menuitem"
+        onClick={() => {
+          onClose();
+          useBoardUi.getState().setLibrary(true);
+        }}
+        data-testid="bm-library"
+      >
+        <LayoutGrid size={14} /> <span className="grow">Window library…</span>
+      </button>
+      {empty &&
+        [
+          ['tpl-monitoring', 'Monitoring'],
+          ['tpl-trading', 'Trading'],
+        ].map(([id, name]) => (
+          <button
+            key={id}
+            className="menu-item"
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              useWorkspaceStore.getState().fillBoard(wsId, id, area);
+            }}
+            data-testid={`bm-start-${id}`}
+          >
+            <LayoutTemplate size={14} /> <span className="grow">Start from the {name} layout</span>
+          </button>
+        ))}
     </div>
   );
 }
@@ -371,7 +498,7 @@ function EmptyBoard({ wsId, area }: { wsId: string; area: { w: number; h: number
           <LayoutGrid size={22} />
         </span>
         <h2>Your board is empty</h2>
-        <p>Add the windows you want and put them anywhere. Drag a window by its header to move it, pull an edge to resize it; it stays where you leave it.</p>
+        <p>Add the windows you want and put them anywhere: right-click the board to add one right there. Drag a window by its header to move it, pull an edge to resize it; it stays where you leave it.</p>
         <div className="be-quick">
           {QUICK.map((t) => {
             const Icon = REGISTRY[t].icon;

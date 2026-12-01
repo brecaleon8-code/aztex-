@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useFunctionKeys } from './useFunctionKeys';
-import { CommandPalette } from './CommandPalette';
 import { DepositModal } from './DepositModal';
+import { NewsDock } from './NewsDock';
 import { ThemeSync } from './ThemeSync';
 import { startMarketFeed } from './marketFeed';
 import { startNewsFeed } from './newsFeed';
@@ -87,6 +87,7 @@ function DesktopShell({ platform }: { platform: string }) {
       <TopBar />
       <div className="shell-mid">
         <AppRail />
+        <NewsDock side="left" />
         <div className="shell-main">
           <TabStrip scope={scope} pageTitle={PAGE_TITLES[pathname] ?? ''} />
           <main className="shell-work">
@@ -115,11 +116,11 @@ function DesktopShell({ platform }: { platform: string }) {
             </ErrorBoundary>
           </main>
         </div>
+        <NewsDock side="right" />
       </div>
       <StatusBar />
       {/* App-level overlay: visible regardless of route. */}
       <Toasts />
-      <CommandPalette />
       <DepositModal />
       <ChartSettingsMenu />
       <ChartContextMenu />

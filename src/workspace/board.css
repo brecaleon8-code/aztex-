@@ -9,18 +9,19 @@
   min-height: 0;
   background: var(--bg);
 }
+/* The board is the screen: no scrolling. Windows are kept inside it (see BoardHost). */
 .board-viewport {
   position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
-}
-.board-viewport.has-max {
   overflow: hidden;
+  /* clip, not just hidden: nothing (focus, find-in-page, a script) can scroll the board either. */
+  overflow: clip;
 }
 .board-canvas {
-  position: relative;
+  position: absolute;
+  inset: 0;
 }
 .board-canvas.show-grid {
   background-image: radial-gradient(circle, var(--line-strong) 1px, transparent 1.3px);

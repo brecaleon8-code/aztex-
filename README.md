@@ -66,12 +66,13 @@ The terminal opens on **My board**: a plain canvas where you build your own term
 - **Add windows** from the **Library** (button in the tab strip): drag a window onto the board and drop it where you want it, or click it to drop it in the first free spot. An empty board offers the usual starters (Chart, Monitor, Order ticket, Scanner, News) and can start from the Monitoring or Trading layout.
 - **Move** a window by its header; **resize** it from any edge or corner. Windows snap to an 8px grid and line up with their neighbours (aligned, or side by side with an 8px gap), with accent guide lines while you drag; the dot grid only shows while something is moving. Hold **Alt** to place freely. Arrow keys nudge a window whose header has focus (Shift: further).
 - **Overlap freely:** clicking a window brings it to the front. **Maximize** (button or double-click the header) fills the board; Esc restores. Close with ×.
-- **Stays put:** positions, sizes and stacking are saved with the tab (and in saved layouts), across reloads. Nothing reflows when the window resizes; the board scrolls if a window sits beyond the edge.
+- **The board is the screen:** it never scrolls. Windows stop at its edges when moved, resized, nudged or dropped, and new windows are sized to fit.
+- **Stays put:** positions, sizes and stacking are saved with the tab (and in saved layouts), across reloads. On a smaller screen (or a narrower browser) a board laid out on a bigger one is shown scaled down evenly, keeping its shape; the saved layout is untouched, so it is back at full size on the big screen. Moving a window while it is scaled keeps the layout as you see it.
 - Windows on a board work exactly as docked ones: link groups, symbols, the focused chart, settings.
 - **Ready-made layouts** (Monitoring, Trading, Research, Execution) are still there as tiled tabs. **Layout › Turn into a board** keeps a tiled tab's arrangement and makes it free-form; a board can be saved and reopened like any layout.
 - Tabs saved by an earlier version are kept; a blank "My board" is added in front once.
 
-Code: `src/workspace/BoardHost.tsx` (board, windows, library), `boardGeometry.ts` (snapping, resizing, free-spot placement, tiled → board; unit-tested), board actions in `useWorkspaceStore.ts`.
+Code: `src/workspace/BoardHost.tsx` (board, windows, library), `boardGeometry.ts` (snapping, resizing, keeping windows on the board, fitting a layout to a smaller screen, free-spot placement, tiled → board; unit-tested), board actions in `useWorkspaceStore.ts`.
 
 ## Docked workspace
 
@@ -125,7 +126,20 @@ Code: `src/workspace/` (model, templates, repository, link store, dock host, win
 Chart appearance no longer has its own page. Open it from right-click › **Settings…**, the chart's ⚙ button, **F8** (MT5's chart-properties key) or **Ctrl+,** (TradingView's). The menu has:
 
 - chart type
-- bull/bear candle and TP/profit · SL/loss colours, plus one-click palettes: Aztex, Classic, Colour-blind and Mono
+- a style section for that chart type:
+
+  | Chart type | Style options |
+  | --- | --- |
+  | Candles | Up / down candle |
+  | Heikin-Ashi | Rising / falling candle |
+  | OHLC bars | Up / down bar |
+  | Line | Line colour (follows the theme until you pick one), line width, rising / falling volume |
+  | Area | Line colour, line width, fill (none / light / medium / strong), rising / falling volume |
+  | Renko | Up / down brick, box size (automatic ATR or fixed) |
+  | Footprint | Buyers / sellers ahead |
+
+  The up / down pair also colours volume bars. One-click palettes: Aztex, Classic, Colour-blind and Mono. **Reset** puts back that chart type's standard look.
+- **Trades & P/L:** take-profit & gains and stop-loss & losses colours (TP/SL lines, P/L, footprint imbalances)
 - volume and order-book profiles
 - theme
 - the market-data feed

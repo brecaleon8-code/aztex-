@@ -5,7 +5,7 @@ import { DEFAULT_CHART_INDICATORS, useChartStore } from '@/stores/useChartStore'
 import { useMarketStore } from '@/stores/useMarketStore';
 import type { ChartMode, IndicatorInstance } from '@/types';
 import { addTab, emptyDock, LINKABLE, makeWindow, reconcileWindows, remapBoard, remapIds, tabOf, withDockGlobal } from './layoutModel';
-import { DEFAULT_SIZE, dockToBoard, frontZ, placeNew, snapMove, type BoardRect } from './boardGeometry';
+import { DEFAULT_SIZE, clampMove, dockToBoard, fitSize, fitToArea, frontZ, placeNew, snapMove, type BoardRect } from './boardGeometry';
 import { boardAreas } from './boardAreas';
 import { DEFAULT_TEMPLATE, STARTER_TABS, TEMPLATES, templateById } from './templates';
 import { LocalStorageLayoutRepository, PERSIST_VERSION, type LayoutRepository } from './repository';
@@ -101,6 +101,16 @@ function normalise(workspaces: Workspace[], active: Partial<Record<Scope, string
     act[s] = mine.some((w) => w.id === active[s]) ? active[s]! : mine[0].id;
   }
   return { workspaces: out, active: act };
+}
+
+/**
+ * A board's windows as they are on screen: scaled down to fit when the board was laid out on a bigger
+ * screen (see fitToArea). Edits start from this, so what you see is what is kept. Before the board
+ * has been measured (or with nothing to fit) it is the stored layout.
+ */
+function shownBoard(ws: Workspace): Record<string, BoardRect> {
+  const area = boardAreas.measured(ws.id);
+  return area ? fitToArea(ws.board ?? {}, area).rects : (ws.board ?? {});
 }
 
 function firstChart(ws: Workspace | undefined): string | null {
@@ -258,12 +268,13 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       const settings = { ...(type === 'chart' ? { tf: useMarketStore.getState().timeframe } : {}), ...(LINKABLE.has(type) && !group ? { symbol: useMarketStore.getState().selected } : {}), ...opts.settings };
       const win = makeWindow(type, group, settings);
       if (ws.kind === 'board') {
-        const rects = ws.board ?? {};
-        const size = DEFAULT_SIZE[type];
+        // Placed among the windows as they are on screen, and always wholly on the board.
+        const rects = shownBoard(ws);
         const area = boardAreas.get(ws.id);
-        const pos = opts.at ? snapMove({ x: opts.at.x, y: opts.at.y, w: size.w, h: size.h }, []).box : placeNew(size, Object.values(rects), area);
+        const size = fitSize(DEFAULT_SIZE[type], area);
+        const pos = opts.at ? clampMove(snapMove({ x: opts.at.x, y: opts.at.y, w: size.w, h: size.h }, []).box, area) : placeNew(size, Object.values(rects), area);
         const rect: BoardRect = { x: pos.x, y: pos.y, w: size.w, h: size.h, z: frontZ(rects) };
-        replaceWs(ws.id, (w) => ({ ...w, windows: { ...w.windows, [win.id]: win }, board: { ...(w.board ?? {}), [win.id]: rect } }));
+        replaceWs(ws.id, (w) => ({ ...w, windows: { ...w.windows, [win.id]: win }, board: { ...rects, [win.id]: rect } }));
         get().focusWindow(win.id);
         return win.id;
       }
@@ -340,9 +351,12 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
     setBoardRect: (winId, rect) => {
       const f = findWin(winId);
       if (!f || f.ws.kind !== 'board') return;
-      const cur = f.ws.board?.[winId];
+      // `rect` is where the window is on screen. If the board is shown scaled down to fit this screen,
+      // the edit keeps the layout as seen (the others included), so nothing jumps after the drop.
+      const rects = shownBoard(f.ws);
+      const cur = rects[winId];
       if (cur && cur.x === rect.x && cur.y === rect.y && cur.w === rect.w && cur.h === rect.h) return;
-      replaceWs(f.ws.id, (w) => ({ ...w, board: { ...(w.board ?? {}), [winId]: { x: rect.x, y: rect.y, w: rect.w, h: rect.h, z: cur?.z ?? frontZ(w.board ?? {}) } } }));
+      replaceWs(f.ws.id, (w) => ({ ...w, board: { ...rects, [winId]: { x: rect.x, y: rect.y, w: rect.w, h: rect.h, z: cur?.z ?? frontZ(rects) } } }));
     },
 
     raiseWindow: (winId) => {
@@ -369,7 +383,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
       const src = sourceOf(layoutId, get().layouts);
       if (!src) return;
       if (src.links) useLinkStore.getState().setGroups(src.links);
-      const area = { w: Math.max(size.w, 960), h: Math.max(size.h, 560) };
+      const area = size.w > 0 && size.h > 0 ? size : boardAreas.get(ws.id);
       const board = src.kind === 'board' ? (src.board ?? {}) : dockToBoard(src.dock, area);
       const windows = Object.fromEntries(Object.entries(src.windows).filter(([id]) => board[id]));
       replaceWs(ws.id, (w) => ({ ...w, windows, board }));

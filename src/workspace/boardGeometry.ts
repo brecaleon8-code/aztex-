@@ -149,7 +149,8 @@ export function placeNew(size: { w: number; h: number }, existing: Box[], area: 
       if (!existing.some((e) => overlaps(b, e, GAP - 1))) return { x, y };
     }
   const k = existing.length % 10;
-  return { x: GAP + 32 * k, y: GAP + 32 * k };
+  const { x, y } = clampMove({ x: GAP + 32 * k, y: GAP + 32 * k, w: size.w, h: size.h }, area);
+  return { x, y };
 }
 
 type JsonNode = { type: string; id?: string; weight?: number; selected?: number; children?: JsonNode[] };
@@ -193,3 +194,52 @@ export function dockToBoard(dock: IJsonModel, size: { w: number; h: number }): R
 
 /** The next stacking value, putting a window in front of all others. */
 export const frontZ = (rects: Record<string, BoardRect>) => Object.values(rects).reduce((m, r) => Math.max(m, r.z), 0) + 1;
+
+export interface Area {
+  w: number;
+  h: number;
+}
+const clampTo = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+
+/** Keeps a moved window wholly on the board: it stops at the edges instead of sliding off. */
+export function clampMove(box: Box, area: Area): Box {
+  return { ...box, x: clampTo(box.x, 0, area.w - box.w), y: clampTo(box.y, 0, area.h - box.h) };
+}
+
+/** Trims a resized window at the board's edges. */
+export function clampResize(box: Box, area: Area): Box {
+  const x = Math.max(0, box.x);
+  const y = Math.max(0, box.y);
+  return { x, y, w: Math.max(0, Math.min(box.x + box.w, area.w) - x), h: Math.max(0, Math.min(box.y + box.h, area.h) - y) };
+}
+
+/** A new window's size: its usual size, or smaller when the board is too small for it. */
+export function fitSize(size: { w: number; h: number }, area: Area): { w: number; h: number } {
+  return { w: Math.min(size.w, Math.max(MIN_W, area.w - 2 * GAP)), h: Math.min(size.h, Math.max(MIN_H, area.h - 2 * GAP)) };
+}
+
+/**
+ * How a board shows on this screen. When its windows reach past the visible area (it was laid out on
+ * a bigger screen, or the browser got smaller), the whole layout scales down evenly, positions and
+ * sizes alike, so it fits with its shape intact. Nothing is stored: on a big enough screen the
+ * layout is back exactly as it was. Edges that touched stay touching (both ends are scaled).
+ */
+export function fitToArea(rects: Record<string, BoardRect>, area: Area): { rects: Record<string, BoardRect>; scaled: boolean } {
+  if (area.w <= 0 || area.h <= 0) return { rects, scaled: false };
+  let right = 0;
+  let bottom = 0;
+  for (const r of Object.values(rects)) {
+    right = Math.max(right, r.x + r.w);
+    bottom = Math.max(bottom, r.y + r.h);
+  }
+  const sx = right > area.w ? (area.w - GAP) / right : 1;
+  const sy = bottom > area.h ? (area.h - GAP) / bottom : 1;
+  if (sx === 1 && sy === 1) return { rects, scaled: false };
+  const out: Record<string, BoardRect> = {};
+  for (const [id, r] of Object.entries(rects)) {
+    const x = Math.round(r.x * sx);
+    const y = Math.round(r.y * sy);
+    out[id] = { x, y, w: Math.round((r.x + r.w) * sx) - x, h: Math.round((r.y + r.h) * sy) - y, z: r.z };
+  }
+  return { rects: out, scaled: true };
+}

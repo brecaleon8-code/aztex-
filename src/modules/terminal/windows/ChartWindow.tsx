@@ -6,8 +6,7 @@ import { useChartStore } from '@/stores/useChartStore';
 import { useStudioStore } from '@/stores/useStudioStore';
 import { useUiStore } from '@/stores/useUiStore';
 import { indicatorLabel } from '@/lib/indicators/compute';
-import { atrBox } from '@/lib/chart/renko';
-import { fmtPct, fmtPrice, fmtStep } from '@/lib/format';
+import { fmtPct, fmtPrice } from '@/lib/format';
 import { ASSET_UNIVERSE } from '@/lib/mock/assets';
 import type { ChartMode, Timeframe } from '@/types';
 import { useTickFlash } from '@/app/useTickFlash';
@@ -17,6 +16,7 @@ import { PriceChart, type PaneSource } from '../chart/PriceChart';
 import { DrawingToolbar } from '../chart/DrawingToolbar';
 import { IndicatorMenu } from '../chart/IndicatorMenu';
 import { QuickEdit } from '../chart/QuickEdit';
+import { RenkoBoxControl } from '../chart/RenkoBoxControl';
 import { zoomChart } from '../chart/chartCursor';
 import { PopMenu } from '@/workspace/PopMenu';
 import '../chart/chart.css';
@@ -256,39 +256,3 @@ function StrategyChip() {
   );
 }
 
-/** Renko box size: automatic (ATR 14 of the loaded history) or a fixed price step. */
-function RenkoBoxControl() {
-  const candles = useMarketStore((s) => s.candles);
-  const renkoBox = useChartStore((s) => s.renkoBox);
-  const setRenkoBox = useChartStore((s) => s.setRenkoBox);
-  const auto = useMemo(() => atrBox(candles), [candles]);
-  const [draft, setDraft] = useState('');
-  useEffect(() => {
-    setDraft(renkoBox == null ? '' : String(renkoBox));
-  }, [renkoBox]);
-  const commit = () => {
-    const v = parseFloat(draft);
-    setRenkoBox(Number.isFinite(v) && v > 0 ? v : null);
-  };
-  return (
-    <label className="renko-box" title="Renko box size. Leave empty for automatic (ATR 14).">
-      <span className="faint">Box</span>
-      <input
-        className="input mono"
-        inputMode="decimal"
-        value={draft}
-        placeholder={auto ? `auto ${fmtStep(auto)}` : 'auto'}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && commit()}
-        aria-label="Renko box size"
-        data-testid="renko-box"
-      />
-      {renkoBox != null && (
-        <button className="cw-btn" onClick={() => setRenkoBox(null)} title="Back to automatic (ATR)">
-          Auto
-        </button>
-      )}
-    </label>
-  );
-}

@@ -12,6 +12,17 @@ export const DEFAULT_COLORS: AppearanceColors = {
   loss: '#FF5D5D',
 };
 
+/** How line and area charts are drawn. `line: null` follows the theme (light line on dark, dark on light). */
+export interface ChartStyle {
+  line: string | null;
+  lineWidth: number;
+  /** Area fill strength: the fill's opacity under the line (0 = no fill). */
+  areaFill: number;
+}
+export const DEFAULT_CHART_STYLE: ChartStyle = { line: null, lineWidth: 1.5, areaFill: 0.14 };
+/** The theme's own line colour (tokens.css --series), for the colour picker while `line` is automatic. */
+export const THEME_LINE: Record<Theme, string> = { dark: '#d4d6da', light: '#2a2d32' };
+
 /** Fixed categorical palette — independent of theme and of P/L colors (spec §3). */
 /** Data-series colors: silver, steel, lavender, sand, rose, slate — no greens/reds, so they never read as P/L or brand. */
 export const CATEGORICAL = ['#CFD3D8', '#7FA7CF', '#B39CDB', '#D2AE72', '#DDA1BC', '#93A8BF'];
@@ -31,6 +42,8 @@ interface ThemeState {
   setColor: (k: keyof AppearanceColors, hex: string) => void;
   setColors: (c: AppearanceColors) => void;
   resetColors: () => void;
+  chartStyle: ChartStyle;
+  setChartStyle: (patch: Partial<ChartStyle>) => void;
 }
 
 export const useThemeStore = create<ThemeState>()(
@@ -49,6 +62,8 @@ export const useThemeStore = create<ThemeState>()(
       setColor: (k, hex) => set((s) => ({ colors: { ...s.colors, [k]: hex } })),
       setColors: (colors) => set({ colors: { ...colors } }),
       resetColors: () => set({ colors: DEFAULT_COLORS }),
+      chartStyle: DEFAULT_CHART_STYLE,
+      setChartStyle: (patch) => set((s) => ({ chartStyle: { ...s.chartStyle, ...patch } })),
     }),
     { name: 'aztex.theme', version: 4, migrate: (s) => ({ ...(s as ThemeState), colors: DEFAULT_COLORS }) },
   ),

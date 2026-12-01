@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dockToBoard, frontZ, GAP, MIN_H, MIN_W, overlaps, placeNew, snapMove, snapResize, type Box } from './boardGeometry';
+import { clampMove, clampResize, dockToBoard, fitSize, fitToArea, frontZ, GAP, MIN_H, MIN_W, overlaps, placeNew, snapMove, snapResize, type Box, type BoardRect } from './boardGeometry';
 import { makeWindow, model, split, stack } from './layoutModel';
 
 const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h });
@@ -66,5 +66,39 @@ describe('drawing board geometry', () => {
     expect(r[c.id].z).toBeGreaterThan(r[d.id].z);
     expect(r[d.id].y).toBeLessThan(r[c.id].y);
     expect(frontZ(r)).toBe(Math.max(...Object.values(r).map((x) => x.z)) + 1);
+  });
+
+  it('keeps windows on the board: moves stop at the edges, resizes are trimmed, new windows fit', () => {
+    const area = { w: 1000, h: 600 };
+    expect(clampMove(box(900, 500, 300, 200), area)).toEqual(box(700, 400, 300, 200));
+    expect(clampMove(box(-20, -5, 300, 200), area)).toEqual(box(0, 0, 300, 200));
+    expect(clampMove(box(120, 80, 300, 200), area)).toEqual(box(120, 80, 300, 200));
+    expect(clampResize(box(800, 300, 400, 500), area)).toEqual(box(800, 300, 200, 300));
+    expect(fitSize({ w: 680, h: 420 }, area)).toEqual({ w: 680, h: 420 });
+    expect(fitSize({ w: 680, h: 420 }, { w: 500, h: 300 })).toEqual({ w: 500 - 2 * GAP, h: 300 - 2 * GAP });
+    // Nowhere free: the cascade still lands on screen.
+    const full = [box(0, 0, 1000, 600)];
+    const p = placeNew({ w: 680, h: 420 }, Array(9).fill(full[0]), area);
+    expect(p.x + 680).toBeLessThanOrEqual(1000);
+    expect(p.y + 420).toBeLessThanOrEqual(600);
+  });
+
+  it('shows a layout from a bigger screen scaled to fit, keeping its shape; leaves one that fits alone', () => {
+    const r = (x: number, y: number, w: number, h: number, z = 1): BoardRect => ({ x, y, w, h, z });
+    const big = { a: r(8, 8, 1192, 500, 1), b: r(1208, 8, 700, 500, 2), c: r(8, 516, 1900, 500, 3) };
+    expect(fitToArea(big, { w: 2000, h: 1100 })).toEqual({ rects: big, scaled: false });
+    expect(fitToArea(big, { w: 0, h: 0 }).scaled).toBe(false);
+    const { rects, scaled } = fitToArea(big, { w: 1200, h: 700 });
+    expect(scaled).toBe(true);
+    for (const k of Object.keys(big) as (keyof typeof big)[]) {
+      expect(rects[k].x + rects[k].w).toBeLessThanOrEqual(1200);
+      expect(rects[k].y + rects[k].h).toBeLessThanOrEqual(700);
+      expect(rects[k].z).toBe(big[k].z);
+    }
+    // Same proportions, and windows that lined up still line up.
+    expect(rects.a.x + rects.a.w + Math.round(8 * (1192 / 1908))).toBeGreaterThanOrEqual(rects.b.x - 1);
+    expect(rects.c.x + rects.c.w).toBe(rects.b.x + rects.b.w);
+    expect(rects.a.y).toBe(rects.b.y);
+    expect(rects.a.h).toBe(rects.b.h);
   });
 });

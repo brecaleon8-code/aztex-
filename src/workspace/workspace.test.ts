@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { Model } from 'flexlayout-react';
 import { useMarketStore } from '@/stores/useMarketStore';
 import { addTab, boardSignature, makeWindow, reconcileWindows, remapIds, signature, stacks, tabIds, tabOf } from './layoutModel';
-import { overlaps } from './boardGeometry';
+import { fitToArea, overlaps } from './boardGeometry';
+import { boardAreas } from './boardAreas';
 import { TEMPLATES } from './templates';
 import { parsePersisted, PERSIST_VERSION } from './repository';
 import { freshWorkspaceState, startChartViewSync, useWorkspaceStore, windowSymbol, workspaceStateFrom } from './useWorkspaceStore';
@@ -289,6 +290,34 @@ describe('drawing board', () => {
     st.closeWindow(b);
     expect(terminal().board![b]).toBeUndefined();
     expect(terminal().windows[b]).toBeUndefined();
+  });
+
+  it('a board laid out on a bigger screen is edited as shown, so nothing jumps; new windows land on screen', () => {
+    const st = useWorkspaceStore.getState();
+    const a = st.addWindow('chart');
+    st.setBoardRect(a, { x: 1200, y: 40, w: 700, h: 400 }); // laid out on a wide screen
+    const b = st.addWindow('monitor');
+    const id = terminal().id;
+    const before = terminal().board!;
+    // This screen is smaller: the layout shows scaled down, but is stored as it was.
+    const area = { w: 900, h: 560 };
+    boardAreas.set(id, area);
+    onTestFinished(() => boardAreas.forget(id));
+    const shown = fitToArea(before, area).rects;
+    expect(shown[a].x + shown[a].w).toBeLessThanOrEqual(area.w);
+    expect(terminal().board).toEqual(before);
+    // Touching a window without moving it changes nothing.
+    st.setBoardRect(a, shown[a]);
+    expect(terminal().board).toEqual(before);
+    // Moving one keeps the others where they are on screen.
+    st.setBoardRect(b, { ...shown[b], x: shown[b].x + 16 });
+    expect(terminal().board![a]).toEqual(shown[a]);
+    expect(terminal().board![b]).toMatchObject({ x: shown[b].x + 16, y: shown[b].y });
+    // A new window fits on this screen, even dropped at the far edge.
+    const c = st.addWindow('news', { at: { x: 880, y: 540 } });
+    const rc = terminal().board![c];
+    expect(rc.x + rc.w).toBeLessThanOrEqual(area.w);
+    expect(rc.y + rc.h).toBeLessThanOrEqual(area.h);
   });
 
   it('turns a tiled tab into a board, saves and reopens boards, and fills a blank board from a layout', () => {

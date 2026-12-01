@@ -281,6 +281,33 @@ test.describe('Phase 4 — OTC + appearance', () => {
     await expect(chart.locator('rect[fill="#3B82F6"]').first()).toBeAttached();
     await page.getByTestId('reset-colors').click();
     await expect(chart.locator('rect[fill="#3DDC97"]').first()).toBeAttached();
+
+    // The style section follows the chart type: Renko has bricks and a box size, never "candle";
+    // area has its line colour, width and fill, and they apply to the chart.
+    const style = menu.getByTestId('chart-style');
+    await expect(style).toContainText('Up candle');
+    await menu.getByTestId('ctx-chart-type').selectOption('renko');
+    await expect(style).toContainText('Renko bricks');
+    await expect(style).toContainText('Up brick');
+    await expect(style).not.toContainText(/candle/i);
+    await expect(menu.getByTestId('settings-renko-box')).toBeVisible();
+    await menu.getByTestId('ctx-chart-type').selectOption('bars');
+    await expect(style).toContainText('Up bar');
+    await menu.getByTestId('ctx-chart-type').selectOption('area');
+    await expect(style).toContainText('Rising volume');
+    await expect(style).not.toContainText(/candle/i);
+    await menu.getByTestId('color-line').fill('#ff8800');
+    await expect(chart.locator('stop[stop-color="#ff8800"]').first()).toBeAttached();
+    await menu.getByRole('group', { name: 'Line width' }).getByRole('button', { name: '3' }).click();
+    await expect(chart.getByTestId('chart-line')).toHaveAttribute('stroke-width', '3');
+    await menu.getByRole('group', { name: 'Area fill' }).getByRole('button', { name: 'None' }).click();
+    await expect(chart.getByTestId('chart-area-fill')).toHaveCount(0);
+    // Reset puts this chart type's look back: theme line, standard width, medium fill.
+    await page.getByTestId('reset-colors').click();
+    await expect(chart.getByTestId('chart-line')).toHaveAttribute('stroke-width', '1.5');
+    await expect(chart.getByTestId('chart-area-fill')).toHaveCount(1);
+    await expect(chart.locator('stop[stop-color="#ff8800"]')).toHaveCount(0);
+    await menu.getByTestId('ctx-chart-type').selectOption('candles');
     await page.keyboard.press('Escape');
     await page.getByTestId('chart-settings').click();
     await expect(menu).toContainText('Data feed');
@@ -704,6 +731,47 @@ test.describe('Docked workspace — drawing board', () => {
     await win(page, 'monitor').getByTestId('bw-close').click();
     await expect(win(page, 'monitor')).toHaveCount(0);
     await expect(page.getByTestId('layout-dirty')).toBeVisible();
+  });
+
+  test('the board is the screen: no scrolling, windows stop at the edges, a smaller browser shows the whole layout', async ({ page }) => {
+    await freshTerminal(page, 'My board');
+    await page.getByTestId('be-start-tpl-trading').click();
+    await expect(win(page, 'chart').getByTestId('price-chart')).toBeVisible();
+    const vp = page.getByTestId('board-viewport');
+    const fits = () =>
+      vp.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const wins = [...el.querySelectorAll<HTMLElement>('[data-testid="board-window"]')].map((w) => w.getBoundingClientRect());
+        // Try to scroll it: a board never moves.
+        el.scrollLeft = 400;
+        el.scrollTop = 400;
+        return {
+          scrolls: el.scrollLeft !== 0 || el.scrollTop !== 0 || document.scrollingElement!.scrollLeft !== 0,
+          inside: wins.every((w) => w.left >= r.left - 0.5 && w.top >= r.top - 0.5 && w.right <= r.right + 0.5 && w.bottom <= r.bottom + 0.5),
+        };
+      });
+    expect(await fits()).toEqual({ scrolls: false, inside: true });
+
+    // Dragging a window hard against the right edge: it stops there, nothing scrolls.
+    const area = (await vp.boundingBox())!;
+    const head = (await win(page, 'chart').getByTestId('bw-head').boundingBox())!;
+    await page.mouse.move(head.x + 120, head.y + 14);
+    await page.mouse.down();
+    await page.mouse.move(area.x + area.width - 2, head.y + 14, { steps: 10 });
+    await page.mouse.up();
+    const c = await box(page, 'chart');
+    expect(c.x + c.w).toBeGreaterThan(area.width - 9);
+    expect(c.x + c.w).toBeLessThanOrEqual(area.width);
+    expect(await fits()).toEqual({ scrolls: false, inside: true });
+
+    // A smaller browser window: the whole layout is scaled to fit, nothing is lost.
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await expect(vp).toHaveAttribute('data-scaled', 'true');
+    expect(await fits()).toEqual({ scrolls: false, inside: true });
+    // Back to full size: exactly as it was.
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await expect(vp).not.toHaveAttribute('data-scaled');
+    await expect.poll(() => box(page, 'chart')).toMatchObject({ x: c.x, y: c.y, w: c.w, h: c.h });
   });
 
   test('start a board from a layout, or turn a tiled layout into a board; save it and reopen it', async ({ page }) => {

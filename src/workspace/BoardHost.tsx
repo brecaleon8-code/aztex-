@@ -6,7 +6,7 @@ import { REGISTRY, WINDOW_GROUPS } from './registry';
 import { LinkDot, LinkItems, TabTitle, WindowFrame } from './WindowChrome';
 import { useWorkspaceStore } from './useWorkspaceStore';
 import { boardAreas } from './boardAreas';
-import { DEFAULT_SIZE, GRID, snapMove, snapResize, type Box, type BoardRect, type Edge, type Guide } from './boardGeometry';
+import { DEFAULT_SIZE, GRID, clampMove, clampResize, fitToArea, snapMove, snapResize, type Area, type Box, type BoardRect, type Edge, type Guide } from './boardGeometry';
 import { PopMenu } from './PopMenu';
 import type { Scope, WindowType } from './types';
 import './board.css';
@@ -49,7 +49,8 @@ const addToBoard = (type: WindowType, at?: { x: number; y: number }) =>
  * The drawing board: a plain canvas where windows sit exactly where you put them. Drag a window by
  * its header, resize it from any edge or corner; it snaps to an 8px grid and lines up with its
  * neighbours (hold Alt to place freely). Positions are saved with the tab. Windows come from the
- * library (drag one in, or click to drop it in the first free spot).
+ * library (drag one in, or click to drop it in the first free spot). The board is exactly the size of
+ * the screen: windows stay inside it, and a board laid out on a bigger screen is shown scaled to fit.
  */
 export function BoardHost({ scope }: { scope: Scope }) {
   const ws = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === s.active[scope]));
@@ -86,26 +87,19 @@ export function BoardHost({ scope }: { scope: Scope }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [maxId]);
 
-  const rects = ws?.board ?? {};
+  // Where each window shows on this screen (scaled down if the layout is bigger than the screen).
+  const stored = ws?.board;
+  const shown = useMemo(() => fitToArea(stored ?? {}, area), [stored, area]);
+  const rects = shown.rects;
   const ids = ws ? Object.keys(ws.windows).filter((id) => rects[id]) : [];
   const maxed = maxId && rects[maxId] ? maxId : null;
-  const canvas = useMemo(() => {
-    let w = area.w;
-    let h = area.h;
-    for (const r of Object.values(rects)) {
-      w = Math.max(w, r.x + r.w + 24);
-      h = Math.max(h, r.y + r.h + 24);
-    }
-    return { w, h };
-  }, [rects, area]);
 
   if (!ws) return <div className="win-empty">Loading workspace…</div>;
-  const scroll = { x: viewport.current?.scrollLeft ?? 0, y: viewport.current?.scrollTop ?? 0 };
   return (
     <div className="board-host" data-testid="board" data-workspace={ws.name}>
       {library && <BoardLibrary viewport={viewport} />}
-      <div ref={viewport} className={`board-viewport ${maxed ? 'has-max' : ''}`} data-testid="board-viewport">
-        <div className={`board-canvas ${busy ? 'show-grid' : ''}`} style={{ width: canvas.w, height: canvas.h, backgroundSize: `${GRID * 2}px ${GRID * 2}px` }}>
+      <div ref={viewport} className="board-viewport" data-testid="board-viewport" data-scaled={shown.scaled || undefined}>
+        <div className={`board-canvas ${busy ? 'show-grid' : ''}`} style={{ backgroundSize: `${GRID * 2}px ${GRID * 2}px` }}>
           {ids.map((id) => (
             <BoardWindow
               key={id}
@@ -113,8 +107,9 @@ export function BoardHost({ scope }: { scope: Scope }) {
               winId={id}
               rect={rects[id]}
               siblings={ids.filter((o) => o !== id).map((o) => rects[o])}
+              area={area}
               focused={focused === id}
-              maxBox={maxed === id ? { x: scroll.x, y: scroll.y, w: area.w, h: area.h } : null}
+              maxBox={maxed === id ? { x: 0, y: 0, w: area.w, h: area.h } : null}
               onToggleMax={() => setMaxId(maxed === id ? null : id)}
               onGuides={setGuides}
               onBusy={setBusy}
@@ -137,6 +132,7 @@ function BoardWindow({
   winId,
   rect,
   siblings,
+  area,
   focused,
   maxBox,
   onToggleMax,
@@ -147,6 +143,7 @@ function BoardWindow({
   winId: string;
   rect: BoardRect;
   siblings: Box[];
+  area: Area;
   focused: boolean;
   maxBox: Box | null;
   onToggleMax: () => void;
@@ -181,9 +178,13 @@ function BoardWindow({
     const dy = e.clientY - d.sy;
     const opts = { free: e.altKey };
     const res = d.edge ? snapResize(d.start, d.edge, dx, dy, siblings, opts) : snapMove({ ...d.start, x: d.start.x + dx, y: d.start.y + dy }, siblings, opts);
-    liveRef.current = res.box;
-    setLive(res.box);
-    onGuides(res.guides);
+    // The board's edges are walls: the window stops there (and a guide that no longer applies goes).
+    const b = d.edge ? clampResize(res.box, area) : clampMove(res.box, area);
+    const movedX = b.x !== res.box.x || b.w !== res.box.w;
+    const movedY = b.y !== res.box.y || b.h !== res.box.h;
+    liveRef.current = b;
+    setLive(b);
+    onGuides(res.guides.filter((g) => (g.axis === 'x' ? !movedX : !movedY)));
   };
   const end = () => {
     if (!drag.current) return;
@@ -201,7 +202,7 @@ function BoardWindow({
     if (!k || maxBox) return;
     e.preventDefault();
     const step = GRID * (e.shiftKey ? 4 : 1);
-    useWorkspaceStore.getState().setBoardRect(winId, { x: Math.max(0, rect.x + k[0] * step), y: Math.max(0, rect.y + k[1] * step), w: rect.w, h: rect.h });
+    useWorkspaceStore.getState().setBoardRect(winId, clampMove({ x: rect.x + k[0] * step, y: rect.y + k[1] * step, w: rect.w, h: rect.h }, area));
   };
 
   if (!win) return null;

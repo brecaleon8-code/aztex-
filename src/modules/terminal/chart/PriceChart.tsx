@@ -89,6 +89,9 @@ export function PriceChart({ fill = false, pane, compact = false, readoutSlot, c
   const mBook = useMarketStore((s) => s.book);
   const book = pane ? null : mBook;
   const colors = useThemeStore((s) => s.colors);
+  const style = useThemeStore((s) => s.chartStyle);
+  // Line and area charts: the chosen line colour, or the theme's own (light on dark, dark on light).
+  const lineColor = style.line ?? 'var(--series)';
   const storeHeight = useLayoutStore((s) => s.chartHeight);
   const selected = useMarketStore((s) => s.selected);
   const symbol = pane ? pane.symbol : selected;
@@ -652,12 +655,12 @@ export function PriceChart({ fill = false, pane, compact = false, readoutSlot, c
               <rect x={0} y={0} width={plotW} height={plotH} />
             </clipPath>
             <linearGradient id={`line-${uidBase}`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="var(--series)" />
-              <stop offset="1" stopColor="var(--series)" />
+              <stop offset="0" stopColor={lineColor} />
+              <stop offset="1" stopColor={lineColor} />
             </linearGradient>
             <linearGradient id={areaId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="var(--series)" stopOpacity={0.14} />
-              <stop offset="1" stopColor="var(--series)" stopOpacity={0} />
+              <stop offset="0" stopColor={lineColor} stopOpacity={style.areaFill} />
+              <stop offset="1" stopColor={lineColor} stopOpacity={0} />
             </linearGradient>
           </defs>
 
@@ -694,7 +697,7 @@ export function PriceChart({ fill = false, pane, compact = false, readoutSlot, c
               {fpOn ? (
                 <FootprintLayer display={display} bars={fpBars} visible={visible} xs={xs} ys={ys} rowSize={rowSize} bull={colors.bull} bear={colors.bear} profit={colors.profit} loss={colors.loss} />
               ) : (
-                <Series display={display} visible={visible} xs={xs} ys={ys} mode={mode} bodyW={bodyW} bull={colors.bull} bear={colors.bear} areaId={areaId} lineId={`line-${uidBase}`} plotH={plotH} start={start} end={end} />
+                <Series display={display} visible={visible} xs={xs} ys={ys} mode={mode} bodyW={bodyW} bull={colors.bull} bear={colors.bear} areaId={areaId} lineId={`line-${uidBase}`} lineWidth={style.lineWidth} fill={style.areaFill > 0} plotH={plotH} start={start} end={end} />
               )}
             </g>
             {showBook && book && <BookProfileLayer book={book} ys={ys} plotW={plotW} plotH={plotH} bull={colors.bull} bear={colors.bear} />}
@@ -950,12 +953,15 @@ interface SeriesProps {
   bear: string;
   areaId: string;
   lineId: string;
+  lineWidth: number;
+  /** Area charts: draw the fill under the line (off when its strength is set to none). */
+  fill: boolean;
   plotH: number;
   start: number;
   end: number;
 }
 
-function Series({ display, visible, xs, ys, mode, bodyW, bull, bear, areaId, lineId, plotH, start, end }: SeriesProps) {
+function Series({ display, visible, xs, ys, mode, bodyW, bull, bear, areaId, lineId, lineWidth, fill, plotH, start, end }: SeriesProps) {
   if (mode === 'line' || mode === 'area') {
     const closes = display.map((c) => c.close);
     const d = linePath(closes, xs, ys, start, end);
@@ -963,8 +969,8 @@ function Series({ display, visible, xs, ys, mode, bodyW, bull, bear, areaId, lin
     const last = Math.min(display.length, end) - 1;
     return (
       <g>
-        {mode === 'area' && <path d={`${d}L${xs.toX(last)},${plotH}L${xs.toX(first)},${plotH}Z`} fill={`url(#${areaId})`} />}
-        <path d={d} fill="none" stroke={`url(#${lineId})`} strokeWidth={1.5} strokeLinejoin="miter" />
+        {mode === 'area' && fill && <path d={`${d}L${xs.toX(last)},${plotH}L${xs.toX(first)},${plotH}Z`} fill={`url(#${areaId})`} data-testid="chart-area-fill" />}
+        <path d={d} fill="none" stroke={`url(#${lineId})`} strokeWidth={lineWidth} strokeLinejoin="miter" data-testid="chart-line" />
       </g>
     );
   }

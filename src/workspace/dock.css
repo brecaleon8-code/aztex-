@@ -288,9 +288,11 @@
   padding: 0;
 }
 .panel.in-window > .win-subbar {
-  height: 28px;
+  /* 28px normally; in a narrow window its controls wrap onto a second row, and the bar grows to hold
+     them instead of spilling over the content below. */
+  height: auto;
   min-height: 28px;
-  padding: 0 6px 0 8px;
+  padding: 2px 6px 2px 8px;
   gap: 8px;
   border-bottom: 1px solid var(--line-soft);
   background: transparent;

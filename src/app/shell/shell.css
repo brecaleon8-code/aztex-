@@ -780,3 +780,7 @@
   color: var(--text-dim);
   font-size: 12px;
 }
+/* "Polygon spike": the network keeps its capital. */
+.ft-flag.ft-elsewhere {
+  text-transform: none;
+}

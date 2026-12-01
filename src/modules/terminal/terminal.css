@@ -1035,6 +1035,11 @@
     0 -12px 14px -4px var(--panel),
     0 var(--pad) 0 var(--pad) var(--panel);
 }
+/* Disabled, it dims without going see-through: the fields scrolling beneath must not show through it. */
+.terminal.fit .ticket .place-btn:disabled {
+  opacity: 1;
+  filter: saturate(0.25) brightness(0.62);
+}
 .terminal.fit .ticket .place-btn:focus-visible {
   box-shadow:
     var(--focus-ring),

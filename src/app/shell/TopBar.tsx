@@ -19,11 +19,12 @@ import { Segmented } from '@/components/ui/Segmented';
 import { ACCOUNT_NAV } from './nav';
 import { UniversalSearch } from './UniversalSearch';
 import { NotificationBell } from './NotificationBell';
+import { FeeTracker } from './FeeTracker';
 import { useDismiss } from './useDismiss';
 
 /**
  * 40px top bar: logo mark, the one search field (symbols, windows, pages, commands; / or Ctrl K),
- * then the notification bell, a
+ * the fee tracker in the middle, then the notification bell, a
  * compact wallet (deposit / withdraw in its menu) and the profile menu (theme, layout, account).
  * The fee tier lives on the Account page; the time is in the status row along the bottom.
  */
@@ -34,7 +35,9 @@ export function TopBar() {
         <Logo size={20} />
       </NavLink>
       <UniversalSearch />
-      <span className="spacer" />
+      <div className="st-mid">
+        <FeeTracker />
+      </div>
       <NotificationBell />
       <WalletMenu />
       <ProfileMenu />

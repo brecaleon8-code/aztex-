@@ -1195,6 +1195,39 @@ test('portfolio: every asset valued live with its share and P/L, on the Account 
   await expect(win.getByTestId('holding-ETH')).toBeVisible();
 });
 
+test('fee tracker in the top bar: network fees and what you paid today; every network, tx cost and spike alerts on click', async ({ page }) => {
+  await freshTerminal(page);
+  const tracker = page.getByTestId('fee-tracker');
+  await expect(tracker.getByTestId('fee-ethereum')).toContainText('gwei');
+  await expect(tracker.getByTestId('fee-bitcoin')).toContainText('sat/vB');
+  await expect(tracker.getByTestId('fee-solana')).toContainText('/ tx');
+  const paid = async () => parseFloat((await tracker.getByTestId('fee-mine').locator('.num').innerText()).replace(/,/g, ''));
+  expect(await paid()).toBe(0);
+  // The status row no longer carries a second, different set of fee numbers.
+  await expect(page.getByTestId('status-bar')).not.toContainText('gwei');
+
+  // A trade pays a taker fee: it shows up straight away.
+  const search = page.getByRole('combobox', { name: 'Search symbols, windows and commands' });
+  await page.keyboard.press('/');
+  await search.fill('buy 0.1 btc');
+  await search.press('Enter');
+  await expect.poll(paid).toBeGreaterThan(0);
+
+  await page.getByTestId('fee-tracker-toggle').click();
+  const panel = page.getByTestId('fee-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId('fee-row')).toHaveCount(8);
+  await expect(panel.locator('[data-testid="fee-row"][data-network="ethereum"]')).toContainText('$', { timeout: 8000 });
+  await expect(panel.getByTestId('fee-mine-panel')).toContainText('Last 24h');
+  // One click arms a spike alert for that network (it rings the bell).
+  await panel.getByTestId('fee-alert-bitcoin').click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Fee alert added' })).toBeVisible();
+  await expect(panel).toBeVisible(); // the panel stays open for more
+  await panel.getByTestId('fee-panel-account').click();
+  await expect(page).toHaveURL(/\/account#fees$/);
+  await expect(panel).toHaveCount(0);
+});
+
 test('news pins to the left or right of the screen, stays on every page, and can be switched off', async ({ page }) => {
   await freshTerminal(page, 'Monitoring');
   const work = page.locator('.shell-main');

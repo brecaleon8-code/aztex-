@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMarketStore } from '@/stores/useMarketStore';
 import { fmtTime } from '@/lib/format';
-import { GasTicker } from '../GasTicker';
 
 function sessionLabel(h: number): string {
   if (h >= 13 && h < 21) return h < 16 ? 'London / NY' : 'New York';
@@ -9,7 +8,7 @@ function sessionLabel(h: number): string {
   return 'Asia';
 }
 
-/** One 24px row: feed and latency, order routing, UTC clock and session, network fees. */
+/** One 24px row: feed and latency, order routing, UTC clock and session. (Fees are in the top bar.) */
 export function StatusBar() {
   const status = useMarketStore((s) => s.status);
   const providerId = useMarketStore((s) => s.providerId);
@@ -34,8 +33,6 @@ export function StatusBar() {
         <span className="num">{fmtTime(now)} UTC</span>
         <span className="dim">{sessionLabel(new Date(now).getUTCHours())}</span>
       </span>
-      <span className="spacer" />
-      <GasTicker />
     </footer>
   );
 }

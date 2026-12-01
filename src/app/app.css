@@ -68,19 +68,6 @@
   box-shadow: none;
 }
 
-.gas {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 11.5px;
-  white-space: nowrap;
-  padding-left: 16px;
-  border-left: 1px solid var(--line-soft);
-}
-.gas-item .mono {
-  font-size: 11.5px;
-}
-
 /* ── Main ───────────────────────────────────────────────────────────────────────────────── */
 .main {
   position: relative;
@@ -134,7 +121,6 @@
 
 /* Narrower desktops: shed secondary cells so neither bar wraps. */
 @media (max-width: 1500px) {
-  .gas,
   .hide-narrow {
     display: none;
   }
@@ -258,10 +244,6 @@
 @keyframes nav-ink {
   from { transform: scaleX(0.4); opacity: 0; }
   to { transform: none; opacity: 1; }
-}
-.bottombar .gas {
-  padding-left: 14px;
-  border-left: 1px solid var(--line-soft);
 }
 .bb-cell {
   display: inline-flex;

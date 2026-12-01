@@ -22,6 +22,8 @@ interface FeeState {
   appliedCode: { code: string; partner: string; at: number } | null;
   feesPaid: number;
   rebatesEarned: number;
+  /** Each fill's fee (positive) or rebate (negative), newest last, last 30 days: for the fee tracker. */
+  log: { t: number; fee: number }[];
   /** Mock issuance registry — server-side in production (see lib/account/partnerCodes). */
   registry: PartnerCode[];
   redeem: (raw: string) => { ok: true; tier: TierId; partner: string } | { ok: false; error: string };
@@ -39,6 +41,7 @@ export const useFeeStore = create<FeeState>()(
       appliedCode: null,
       feesPaid: 0,
       rebatesEarned: 0,
+      log: [],
       registry: seedRegistry(),
       redeem: (raw) => {
         const r = redeemCode(get().registry, raw, ACCOUNT_ID);
@@ -70,7 +73,11 @@ export const useFeeStore = create<FeeState>()(
         const fee = feeFor(notional, get().tier, liq);
         if (fee === 0) return 0;
         useWalletStore.getState().settle(-fee);
-        set((s) => (fee > 0 ? { feesPaid: s.feesPaid + fee } : { rebatesEarned: s.rebatesEarned - fee }));
+        const now = Date.now();
+        set((s) => ({
+          ...(fee > 0 ? { feesPaid: s.feesPaid + fee } : { rebatesEarned: s.rebatesEarned - fee }),
+          log: [...(s.log ?? []).filter((e) => now - e.t < 30 * DAY), { t: now, fee }].slice(-2000),
+        }));
         return fee;
       },
     }),

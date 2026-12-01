@@ -256,6 +256,7 @@
 .st-palette kbd,
 .usearch-key {
   font: 500 10.5px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   color: var(--text-faint);
 }
 .st-wallet {
@@ -413,6 +414,7 @@
   background: var(--royal);
   color: var(--on-accent);
   font: 600 9.5px/15px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 .app-rail .spacer {

@@ -44,4 +44,5 @@
   margin-top: 2px;
   white-space: normal;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }

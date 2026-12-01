@@ -186,6 +186,7 @@
   background: var(--royal);
   color: var(--on-accent);
   font: 600 10px/17px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 .m-badge.static {
@@ -444,6 +445,7 @@
   background: transparent;
   color: var(--text-dim);
   font: 600 12.5px var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
 }
 .m-tf.on {
   background: var(--raised);
@@ -753,6 +755,7 @@
   background: var(--bg);
   color: var(--text-faint);
   font: 600 11.5px var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── Menu ── */
@@ -1040,6 +1043,7 @@
   color: var(--text);
   text-align: center;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .m-step-suffix {
   font-size: 10px;
@@ -1057,6 +1061,7 @@
   background: transparent;
   color: var(--text-dim);
   font: 600 12.5px var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
 }
 .m-chips button:active {
   background: var(--accent-soft);

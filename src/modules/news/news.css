@@ -138,6 +138,7 @@
   background: transparent;
   color: var(--text-dim);
   font: 600 10px/14px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   vertical-align: 1px;
 }
 .nw-tag:hover {

@@ -40,6 +40,7 @@
   border: 1px solid var(--line);
   border-radius: 4px;
   font: 500 11px var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .sd-stats {
   display: flex;

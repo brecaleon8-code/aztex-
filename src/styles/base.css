@@ -74,7 +74,7 @@ h3 {
   background: transparent;
 }
 
-/* Hard rule: every price, %, quantity and order-book figure renders in mono. */
+/* Every price, %, quantity and order-book figure: tabular Inter (--font-mono now points at Inter). */
 .mono,
 .num {
   font-family: var(--font-mono);

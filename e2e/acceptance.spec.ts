@@ -597,11 +597,12 @@ test.describe('Docked workspace', () => {
     await table.getByTestId('sort-symbol').click();
     await table.getByTestId('sort-symbol').click();
     expect(await syms()).toEqual([...(await syms())].sort());
-    // Prices flash on change; numbers are right-aligned monospace.
+    // Prices flash on change; numbers are right-aligned Inter with equal-width digits.
     await expect(table.locator('td[data-flash]').first()).toBeAttached({ timeout: 6000 });
-    const align = await table.locator('tbody tr td.num').first().evaluate((td) => [getComputedStyle(td).textAlign, getComputedStyle(td).fontFamily]);
+    const align = await table.locator('tbody tr td.num').first().evaluate((td) => [getComputedStyle(td).textAlign, getComputedStyle(td).fontFamily, getComputedStyle(td).fontVariantNumeric]);
     expect(align[0]).toBe('right');
-    expect(align[1]).toContain('Mono');
+    expect(align[1]).toContain('Inter');
+    expect(align[2]).toContain('tabular-nums');
     // Column picker.
     await page.getByTestId('mon-columns').click();
     await page.getByTestId('col-vol').click();
@@ -745,8 +746,11 @@ test('pro polish: command palette, sparklines, risk panel, countdown, resting-or
   // Ticket: pre-trade risk with the default ±3.2% / ±1.6% levels → R:R 2.00.
   await expect(page.getByTestId('risk-rr')).toHaveText('2.00');
 
-  // Resting limit order shows on the chart and in the book.
+  // Resting limit order shows on the chart and in the book. Rest it well under the market so a
+  // fast tick can't fill it before the checks below (the book moves every second).
   await page.getByTestId('ob-bid-4').click();
+  const px = Number(await page.getByTestId('limit-price').inputValue());
+  await page.getByTestId('limit-price').fill((px * 0.97).toFixed(2));
   await page.getByTestId('place-order').click();
   await page.getByRole('group', { name: 'Blotter view' }).getByRole('button', { name: /Open orders/ }).click();
   await expect(page.getByTestId('blotter-open-row')).toHaveCount(1);

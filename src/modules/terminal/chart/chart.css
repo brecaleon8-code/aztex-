@@ -26,6 +26,7 @@
   font-size: 11px;
   padding: 0 2px;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .btn.starred {
   color: var(--mark);
@@ -42,6 +43,7 @@
   justify-content: center;
   color: var(--text-faint);
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 11.5px;
 }
 .readout {
@@ -84,13 +86,19 @@
 }
 .axis-text {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   fill: var(--text-faint);
 }
 .tag-text {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   font-weight: 600;
+}
+/* Dates and times along the bottom don't need equal-width digits, which would space out the hyphens in 2026-09-20. */
+.axis-time {
+  font-variant-numeric: proportional-nums;
 }
 .hover-col {
   fill: var(--hover);
@@ -171,6 +179,7 @@
 }
 .drawing-label {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   fill: var(--draw);
 }
@@ -190,6 +199,7 @@
   padding: 0 6px;
   outline: 0;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 11.5px;
 }
 .chart-zoom {
@@ -249,6 +259,7 @@
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   color: var(--text-dim);
   pointer-events: none;
@@ -320,6 +331,7 @@
 }
 .vp-label {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 9.5px;
   fill: var(--mark);
 }
@@ -433,6 +445,7 @@
 /* ── Footprint ───────────────────────────────────────────────────────────────── */
 .fp-text {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   fill: var(--text);
   pointer-events: none;
 }
@@ -464,6 +477,7 @@
 }
 .fp-legend b {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--text);
 }
@@ -491,6 +505,7 @@
 }
 .fp-stat-text {
   font: 9.5px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   fill: var(--text);
 }
 
@@ -501,10 +516,12 @@
 }
 .renko-next text {
   font: 10px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   opacity: 0.85;
 }
 .ob-wall-text {
   font: 9.5px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   opacity: 0.9;
 }
 .renko-box {
@@ -526,6 +543,7 @@
 }
 .fp-boundary text {
   font: 10px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   fill: var(--accent);
 }
 
@@ -1190,6 +1208,7 @@
   margin-left: 18px;
   color: var(--text-faint);
   font: 500 11px var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .chart-ctx .divider {
   margin: 4px 6px;

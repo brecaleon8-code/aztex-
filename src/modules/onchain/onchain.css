@@ -296,6 +296,7 @@
 }
 .oc-sym {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 .oc-sym.lg {
@@ -404,6 +405,7 @@
 }
 .oc-dir {
   font: 700 9.5px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
   color: var(--text-dim);
 }
@@ -665,6 +667,7 @@
 }
 .oc-axis-text {
   font: 9.5px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   fill: var(--text-faint);
 }
 .oc-bar-hover path {
@@ -683,6 +686,7 @@
   background: var(--panel-solid);
   box-shadow: var(--shadow);
   font: 11px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   color: var(--text);
   pointer-events: none;
   white-space: nowrap;

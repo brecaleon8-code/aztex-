@@ -42,6 +42,7 @@
   background: var(--panel-alt);
   color: var(--text);
   font: 500 11px/1.5 var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .sc-what {
   color: var(--text-dim);

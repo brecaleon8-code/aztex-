@@ -88,6 +88,7 @@
 .disc-stat-v {
   color: var(--text);
   font: 600 18px var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .disc-markets {
   display: grid;

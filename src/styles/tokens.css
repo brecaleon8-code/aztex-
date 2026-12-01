@@ -109,7 +109,9 @@
 :root {
   --font-display: 'Inter Variable', 'Inter', system-ui, sans-serif;
   --font-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  /* Figures (prices, sizes, times) use Inter too. Every rule that uses this token also sets tabular-nums, so
+     digits share one width and columns line up; prose keeps normal digits (tabular hyphens look spaced out). */
+  --font-mono: var(--font-ui);
   --radius-panel: 10px;
   --radius-sm: 5px;
   --radius-md: 7px;

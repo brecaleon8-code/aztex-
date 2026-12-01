@@ -23,7 +23,7 @@ Set `VITE_MARKET_DATA=live` (see `.env.example`) to start on Binance public mark
 | Docking | `flexlayout-react` (tiling, splitters, tab stacks, edge docking, maximize, pop-out). See "Docked workspace" below for why. |
 | Icons | `lucide-react` |
 | Styling | Plain CSS with custom-property theming (`[data-theme]` on `<html>`). "Graphite" visual language: a neutral grayish-black interface where royal green appears only as a deliberate hint (brand mark, active nav/workspace indicators, primary actions, focus rings, selected-row edge, chart entry flag and POC). Bright mint/red stay reserved for P/L direction, and one warm tone marks warnings. Modest 6–8px radii, quiet panel chrome. "Silver" is the separately tuned light theme. |
-| Fonts | Inter (UI) and IBM Plex Mono (all numbers), self-hosted via Fontsource. The layout brief suggested JetBrains Mono; Plex Mono was kept because it is already bundled and does the same job (tabular, slashed zero), so no new font dependency. |
+| Fonts | Inter for everything (variable, self-hosted via Fontsource). Numbers use Inter's tabular figures so prices and sizes line up in columns; `--font-mono` is kept as a token for figures and points at Inter. |
 | Tests | Vitest + Testing Library (unit/component), Playwright (acceptance) |
 
 ## Fees, partner codes, deposits & Studio
@@ -112,7 +112,7 @@ Terminal, Community and OTC are multi-window workspaces in the style of a profes
 - **Scanner:** the same on-chain scanner as Discovery (below), with its filters and notification settings tucked into the window's toolbar.
 - **Quote** (above), **Comparison, Market share, Currency search, Messages, Forum, OTC desk** are windows too.
 
-**Styling rules:** 1px border, 8px radius, no shadows inside the dock; 28px header in the alternate panel colour; 8px body padding; 12px monospace numbers in tables (11px in the book); green and red only for price movement and P/L; the active window gets an accent frame and a 2px accent top edge; single-line empty states. Light and dark follow the same rules.
+**Styling rules:** 1px border, 8px radius, no shadows inside the dock; 28px header in the alternate panel colour; 8px body padding; 12px tabular-figure numbers in tables (11px in the book); green and red only for price movement and P/L; the active window gets an accent frame and a 2px accent top edge; single-line empty states. Light and dark follow the same rules.
 
 **Why flexlayout-react.** Both `dockview` and `flexlayout-react` were tried against the brief's three hardest tests (splitter drag, docking into a stack, save / restore). flexlayout's drag-and-drop uses pointer events, so it works under Playwright; dockview uses native HTML5 drag-and-drop, which Playwright cannot drive reliably. flexlayout also brings maximize, pop-out windows, min sizes and a JSON model that round-trips. It is the only new dependency.
 

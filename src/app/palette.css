@@ -111,6 +111,7 @@ kbd {
   border-radius: 4px;
   background: var(--panel-alt);
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   color: var(--text-dim);
 }

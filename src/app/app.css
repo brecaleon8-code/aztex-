@@ -193,6 +193,7 @@
   background: var(--royal);
   color: var(--on-accent);
   font: 600 10px/16px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   text-align: center;
   display: inline-block;
 }

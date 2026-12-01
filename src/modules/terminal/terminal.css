@@ -33,6 +33,7 @@
 }
 .wl-sym {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: 12.5px;
   color: var(--text);
@@ -79,6 +80,7 @@
   padding: 0 4px;
   border-radius: 3px;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10.5px;
 }
 .wl-chg.pos {
@@ -121,6 +123,7 @@
 }
 .chart-price {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 17px;
   font-weight: 600;
   color: var(--text);
@@ -128,6 +131,7 @@
 }
 .chart-chg {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 11.5px;
 }
 .chart-chg.pos {
@@ -510,6 +514,7 @@
   background: transparent;
   padding: 0;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: 13px;
   color: var(--text);
@@ -870,6 +875,7 @@
 .bl-sym,
 .bl-sym-text {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--text);
 }
@@ -889,6 +895,7 @@
 }
 .bl-kind {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   font-weight: 600;
   color: var(--text-dim);
@@ -902,6 +909,7 @@
   border: 1px solid var(--border);
   border-radius: 3px;
   font: 600 9px/14px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   color: var(--text-faint);
 }
 .bl-status {
@@ -942,6 +950,7 @@
   height: 16px;
   border-radius: 3px;
   font: 700 9.5px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   background: var(--raised);
   color: var(--text-dim);
 }

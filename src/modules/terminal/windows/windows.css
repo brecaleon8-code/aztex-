@@ -92,6 +92,7 @@
 }
 .cw-tf {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .cw-btn {
   padding: 0 4px;
@@ -111,6 +112,7 @@
 }
 .cw-btn.txt {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 .cw-sep {
@@ -356,6 +358,7 @@
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
 }
 .bl-range .pos-bar {
@@ -599,6 +602,7 @@
 }
 .qw-vol .num {
   font: 500 18px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 .qw-grid {
@@ -634,6 +638,7 @@
   text-align: right;
   color: var(--text-faint);
   font: 11px var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .qw-foot {
   display: flex;

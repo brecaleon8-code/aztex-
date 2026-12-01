@@ -30,6 +30,7 @@
   background: var(--royal);
   color: var(--on-accent);
   font: 600 10px/16px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
@@ -316,6 +317,7 @@
   background: var(--raised);
   color: var(--text-dim);
   font: 600 10.5px/18px var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .nd-sym:hover {
   color: var(--text);
@@ -431,6 +433,7 @@
   background: var(--raised);
   color: var(--text-dim);
   font: 600 9.5px/16px var(--font-mono);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 .nd-region.r-CRYPTO {
@@ -496,6 +499,7 @@
   background: var(--bg2);
   color: var(--accent);
   font: 600 10px/16px var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Collapsed rail */

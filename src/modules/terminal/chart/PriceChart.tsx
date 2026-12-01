@@ -679,7 +679,7 @@ export function PriceChart({ fill = false, pane, compact = false, readoutSlot, c
             .map((i) => (
               <g key={i}>
                 <line x1={xs.toX(i)} x2={xs.toX(i)} y1={0} y2={plotH} className="grid" />
-                <text x={xs.toX(i)} y={plotH + 15} className="axis-text" textAnchor="middle">
+                <text x={xs.toX(i)} y={plotH + 15} className="axis-text axis-time" textAnchor="middle">
                   {fmtT(series[i].time)}
                 </text>
               </g>
@@ -784,7 +784,7 @@ export function PriceChart({ fill = false, pane, compact = false, readoutSlot, c
               {hoverIdx != null && (
                 <g>
                   <rect x={xs.toX(hoverIdx) - 46} y={plotH + 2} width={92} height={TAG_H} rx={4} fill="var(--text)" />
-                  <text x={xs.toX(hoverIdx)} y={plotH + 15} textAnchor="middle" className="tag-text" fill="var(--bg)">
+                  <text x={xs.toX(hoverIdx)} y={plotH + 15} textAnchor="middle" className="tag-text axis-time" fill="var(--bg)">
                     {tf === '1d' ? fmtDate(series[hoverIdx].time) : `${fmtDate(series[hoverIdx].time).slice(5)} ${fmtTime(series[hoverIdx].time, false)}`}
                   </text>
                 </g>

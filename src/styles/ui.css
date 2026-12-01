@@ -39,6 +39,7 @@
 }
 .panel-code {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 9.5px;
   font-weight: 500;
   padding: 1px 4px;
@@ -295,11 +296,13 @@ a.chip {
   background: transparent;
   height: 100%;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .input-wrap .suffix {
   font-size: 11px;
   color: var(--text-faint);
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .input {
   height: 30px;
@@ -503,6 +506,7 @@ button.chip:focus-visible {
   border-radius: 4px;
   color: var(--text-faint);
   font: 500 10px/1.4 var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── Menus ──────────────────────────────────────────────────────────────────────────────── */
@@ -593,6 +597,7 @@ button.chip:focus-visible {
   background: var(--bg2);
   color: var(--loss);
   font: 12px/1.5 var(--font-mono);
+  font-variant-numeric: tabular-nums;
   white-space: pre-wrap;
 }
 .err-page .row,
@@ -612,5 +617,6 @@ button.chip:focus-visible {
 .err-inline code {
   color: var(--loss);
   font: 11.5px/1.4 var(--font-mono);
+  font-variant-numeric: tabular-nums;
   word-break: break-word;
 }

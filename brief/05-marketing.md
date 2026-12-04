@@ -42,8 +42,8 @@
 
 | Phase | When | Goal |
 | --- | --- | --- |
-| Waitlist | Now → private beta | [__] sign-ups; first partner conversations |
-| Private beta | About month 3 | [__] invited traders; testimonials (with permission); product clips |
+| Waitlist | Now → private beta | [\_\_] sign-ups; first partner conversations |
+| Private beta | About month 3 | [\_\_] invited traders; testimonials (with permission); product clips |
 | Public launch | About month 6 | Partner codes live; launch video; press to crypto and fintech media |
 | Growth | After launch | Partner programme scale-up; content cadence; Pro subscription push |
 

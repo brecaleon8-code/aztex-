@@ -26,6 +26,7 @@ Aztex is a professional crypto trading terminal: charts, order flow, on-chain re
 | `assets/logo/` | The Aztex wordmark and mark, for dark and light backgrounds (SVG and PNG) | Designers, agencies |
 | `assets/screenshots/` | Current screens from the product | Everyone |
 | `pdf/` | A PDF of each document, plus everything in one file | For sending and printing |
+| `word/` | A Word copy of each document | For editing and sending |
 
 **Short on time?** Read **01** and **02**, then your own section (**04** or **05**).
 
@@ -45,4 +46,4 @@ Aztex is a professional crypto trading terminal: charts, order flow, on-chain re
 
 *Last updated: [date]. Figures in square brackets are still being confirmed.*
 
-*Maintainers: edit the Markdown files here, then run `npm run brief:pdf` from the repository root to rebuild the PDFs.*
+*Maintainers: edit the Markdown files here, then run `npm run brief:pdf` and `npm run brief:word` from the repository root to rebuild the PDFs and Word copies.*

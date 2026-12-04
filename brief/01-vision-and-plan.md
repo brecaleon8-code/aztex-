@@ -52,10 +52,10 @@ We are *not* building for first-time crypto buyers. They are well served by simp
 | Stage | Revenue | Notes |
 | --- | --- | --- |
 | 1 | **Broker fee share** from exchanges | Exchanges share part of the trading fees paid by the users a platform brings them. Terms vary by exchange. |
-| 1 | **Aztex Pro** subscription | Advanced windows, Studio, more alerts: [£__] a month (to be set) |
+| 1 | **Aztex Pro** subscription | Advanced windows, Studio, more alerts: [£\_\_] a month (to be set) |
 | 1 | **OTC referrals** | Fees from partner OTC desks for block trades we refer |
 | 2 | **Trading fees** on the Aztex exchange | Already designed into the product: Standard 0.020% maker / 0.060% taker; Partner 0.010% / 0.040%; Liquidity provider −0.005% (rebate) / 0.030% |
-| 2 | **OTC desk spread** | [__] basis points on quoted block trades |
+| 2 | **OTC desk spread** | [\_\_] basis points on quoted block trades |
 
 ## Why Aztex wins
 
@@ -67,10 +67,10 @@ We are *not* building for first-time crypto buyers. They are well served by simp
 
 | Milestone | Target |
 | --- | --- |
-| Private beta | [__] invited traders, about month 3 |
+| Private beta | [\_\_] invited traders, about month 3 |
 | Public launch | 2–3 exchanges connected, about month 6 |
-| 6 months after launch | [__] monthly active traders, [$__m] monthly trading volume, [£__] monthly revenue |
-| Stage 2 decision | Raise for the Aztex exchange once [__] traders and [$__m] monthly volume are reached |
+| 6 months after launch | [\_\_] monthly active traders, [$\_\_m] monthly trading volume, [£\_\_] monthly revenue |
+| Stage 2 decision | Raise for the Aztex exchange once [\_\_] traders and [$\_\_m] monthly volume are reached |
 
 The numbers we watch every week: active traders, trading volume, revenue per active trader, 30-day retention, and how many traders build their own layout. That last one is the best sign they’ll stay.
 

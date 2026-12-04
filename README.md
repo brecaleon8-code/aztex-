@@ -12,6 +12,8 @@ npm run build        # typecheck + production build
 
 Set `VITE_MARKET_DATA=live` (see `.env.example`) to start on Binance public market data. You can also switch at runtime from the chart's settings menu (right-click the chart, or press **F8**) → **Data feed**. Live mode needs no API keys. If your Chromium is preinstalled somewhere else, point Playwright at it with `PW_CHROMIUM_PATH=/path/to/chrome`.
 
+**Briefing partners?** The `brief/` folder is the know-it-all pack for developers, designers and agencies: the goal and plan, the product, brand guidelines, a developer guide, a marketing guide and a glossary, with logo files, screenshots and PDFs (`npm run brief:pdf` rebuilds them).
+
 ## Stack
 
 | Concern | Choice |

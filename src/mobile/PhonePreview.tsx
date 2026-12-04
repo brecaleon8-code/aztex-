@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { MonitorSmartphone, Smartphone } from 'lucide-react';
 import { Wordmark } from '@/app/Logo';
@@ -11,7 +12,14 @@ import { MobileApp } from './MobileApp';
  */
 export function PhonePreview() {
   const [qr, setQr] = useState<string | null>(null);
-  const url = typeof location !== 'undefined' ? `${location.origin}/watchlist` : '';
+  const url = typeof location !== 'undefined' ? `${location.origin}/home` : '';
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // The preview opens on the phone's Home, not on whatever the desktop was showing.
+  useEffect(() => {
+    navigate('/home', { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     QRCode.toDataURL(url, { margin: 1, width: 168, color: { dark: '#16130f', light: '#f4f4f0' } })
       .then(setQr)
@@ -29,12 +37,16 @@ export function PhonePreview() {
           <Smartphone size={18} /> Phone app
         </h2>
         <p>
-          This is Aztex on a phone — <b>Quotes</b>, a full-screen <b>Chart</b> (drag to pan, pinch to zoom, long-press for the crosshair), <b>Trade</b>, <b>History</b> and <b>Menu</b>, with MT5-style order and position sheets.
+          Aztex on a phone is the simple side of Aztex: <b>Home</b> with your money and what’s moving, <b>Markets</b>, clean coin pages you can drag through, and buying or selling in a few taps with hold to confirm. The candle chart with indicators and drawing tools is still there as the <b>Pro chart</b>.
         </p>
         <p className="faint">Open it on your phone and use Share › Add to Home Screen to install it like an app.</p>
         {qr && <img className="phone-qr" src={qr} alt={`QR code for ${url}`} width={168} height={168} />}
         <span className="mono faint phone-url">{url}</span>
-        <button className="btn" onClick={() => useThemeStore.getState().setPlatform('website')} data-testid="exit-phone-preview">
+        <button className="btn" onClick={() => {
+            useThemeStore.getState().setPlatform('website');
+            // Back to the terminal; desktop pages the phone also has (Discovery, Account…) stay put.
+            if (!['/discovery', '/community', '/otc', '/account', '/news', '/get-studio'].includes(pathname)) navigate('/terminal', { replace: true });
+          }} data-testid="exit-phone-preview">
           <MonitorSmartphone size={14} /> Back to desktop layout
         </button>
       </aside>

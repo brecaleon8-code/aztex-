@@ -33,8 +33,10 @@ export class MockProvider implements MarketDataProvider {
     for (const a of ASSET_UNIVERSE) {
       const r = mulberry32(hashSeed(a.symbol + ':24h'));
       const price = BASE_PRICES[a.symbol];
-      const change = (r() - 0.45) * 0.09;
-      this.state.set(a.symbol, { price, prev: price, tickQty: 0, open24: price / (1 + change), vol24: price * a.supply * (0.015 + r() * 0.04) });
+      // The 24h reference is where the simulated history was a day ago, so the change figure and
+      // every 24h line (watchlist sparklines, the phone's charts) tell the same story.
+      const open24 = generateCandles(a.symbol, '15m', 96, price)[0].close;
+      this.state.set(a.symbol, { price, prev: price, tickQty: 0, open24, vol24: price * a.supply * (0.015 + r() * 0.04) });
     }
     this.timers.push(setInterval(() => this.step(), TICK_MS));
     this.timers.push(

@@ -4,6 +4,7 @@ export interface SegOption<T extends string> {
   value: T;
   label: ReactNode;
   title?: string;
+  disabled?: boolean;
 }
 
 interface SegmentedProps<T extends string> {
@@ -39,7 +40,7 @@ export function Segmented<T extends string>({ options, value, onChange, full, si
     <div ref={ref} role="group" aria-label={ariaLabel} className={`seg ${full ? 'full' : ''} ${size === 'lg' ? 'lg' : ''} ${className}`}>
       {thumb && <span className={`seg-thumb ${thumbClassName}`} style={{ left: thumb.left, width: thumb.width }} />}
       {options.map((o) => (
-        <button key={o.value} type="button" className="seg-btn" data-value={o.value} aria-pressed={o.value === value} title={o.title} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" className="seg-btn" data-value={o.value} aria-pressed={o.value === value} title={o.title} disabled={o.disabled} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}

@@ -1401,7 +1401,7 @@ test.describe('Fit to screen', () => {
     await page.getByTestId('account-menu').click();
     await page.getByRole('group', { name: 'Layout density' }).getByRole('button', { name: 'Mobile' }).click();
     await expect(page.getByTestId('phone-preview').getByTestId('mobile-app')).toBeVisible();
-    await expect(page.getByTestId('phone-preview').getByTestId('m-chart')).toBeVisible();
+    await expect(page.getByTestId('phone-preview').getByTestId('m-home')).toBeVisible();
     await page.getByTestId('exit-phone-preview').click();
     await expect(page.getByTestId('dock')).toBeVisible();
   });
@@ -1718,118 +1718,199 @@ test.describe('TradingView-style chart tools', () => {
 test.describe('Phone app', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  async function freshPhone(page: Page, path = '/watchlist') {
+  async function freshPhone(page: Page, path = '/home') {
     await page.goto(path);
     await page.evaluate(() => localStorage.clear());
     await page.goto(path);
     await expect(page.getByTestId('mobile-app')).toBeVisible();
   }
+  /** Press and hold the confirm button for `ms`. */
+  async function hold(page: Page, ms = 900) {
+    const b = (await page.getByTestId('m-hold-confirm').boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(ms);
+    await page.mouse.up();
+  }
 
-  test('bottom tabs, quotes → chart, MT5 order sheet, position sheet and history', async ({ page }) => {
-    await freshPhone(page);
-    // Desktop chrome is gone; the five MT5-style tabs are there.
+  test('home, markets and a coin page: tabs, search, filters, ranges, scrubbing, watchlist star', async ({ page }) => {
+    await freshPhone(page, '/');
+    await expect(page).toHaveURL(/\/home$/);
     await expect(page.locator('.app')).toHaveCount(0);
-    for (const t of ['quotes', 'chart', 'trade', 'history', 'menu']) await expect(page.getByTestId(`m-tab-${t}`)).toBeVisible();
-    // MT5 quotes, Advanced by default: tick time, spread in points, bid over Low, ask over High.
-    const btc = page.getByTestId('m-quote-BTC');
-    await expect(btc).toContainText(/Spread: \d+/);
-    await expect(btc.getByTestId('m-bid')).toContainText('Low:');
-    await expect(btc.getByTestId('m-ask')).toContainText('High:');
-    await expect(btc.locator('.m-px b')).toHaveCount(2);
-    // Simple: symbol, bid and ask under a column header.
-    await page.getByTestId('m-quotes-mode').getByRole('button', { name: 'Simple' }).tap();
-    await expect(page.locator('.m-quotes-cols')).toContainText('Bid');
-    await expect(btc).not.toContainText('Spread');
+    for (const t of ['home', 'markets', 'trade', 'activity', 'you']) await expect(page.getByTestId(`m-tab-${t}`)).toBeVisible();
+    // A new account: all cash, so a welcome card instead of a chart.
+    await expect(page.getByTestId('m-home-value')).toHaveText('$25,000.00');
+    await expect(page.getByTestId('m-welcome')).toBeVisible();
+    await expect(page.getByTestId('m-home-chart')).toHaveCount(0);
+    // Hide amounts for using the app in public.
+    await page.getByTestId('m-hide-amounts').tap();
+    await expect(page.getByTestId('m-home-value')).toHaveText('••••');
+    await page.getByTestId('m-hide-amounts').tap();
 
-    // Tap a quote: its full-screen chart.
-    await page.getByTestId('m-quote-ETH').tap();
+    await page.getByTestId('m-tab-markets').tap();
+    await expect(page.getByTestId('m-filter-watchlist')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('m-filter-all').tap();
+    await expect(page.getByTestId('m-market-list').locator('li')).toHaveCount(12);
+    await page.getByTestId('m-filter-gainers').tap();
+    const gains = await page.getByTestId('m-market-list').locator('.m-chg').allInnerTexts();
+    expect(gains.every((g) => g.startsWith('▲'))).toBe(true);
+    await page.getByTestId('m-search').fill('link');
+    await expect(page.getByTestId('m-market-list').locator('li')).toHaveCount(1);
+    await page.getByTestId('m-market-LINK').tap();
+
+    await expect(page).toHaveURL(/\/asset\/LINK$/);
+    await expect(page.getByTestId('m-tab-home')).toHaveCount(0); // full screen: no tab bar
+    await expect(page.getByTestId('m-asset-page')).toContainText('Chainlink');
+    await expect(page.getByTestId('m-stats')).toContainText('Market cap');
+    await expect(page.getByTestId('m-asset-buy')).toHaveText('Buy Chainlink');
+    await expect(page.getByTestId('m-asset-sell')).toHaveCount(0);
+    // Ranges redraw the line; dragging across it reads off a point.
+    await page.getByTestId('m-range-1W').tap();
+    await expect(page.getByTestId('m-range-1W')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.m-hero-sub')).toContainText('Past week');
+    await expect(page.getByTestId('m-asset-chart').locator('path.m-line-path')).toHaveCount(1);
+    const chart = (await page.getByTestId('m-asset-chart').boundingBox())!;
+    await page.mouse.move(chart.x + chart.width * 0.3, chart.y + chart.height / 2);
+    await expect(page.locator('.m-hero-sub')).toContainText(/\d{1,2} [A-Z][a-z]{2}, \d\d:\d\d/);
+    await expect(page.getByTestId('m-asset-chart').locator('.m-line-scrub')).toHaveCount(1);
+    await page.mouse.move(chart.x + chart.width / 2, chart.y - 40);
+    await expect(page.locator('.m-hero-sub')).toContainText('Past week');
+    // Star it: it joins the watchlist on Home.
+    await page.getByTestId('m-watch').tap();
+    await expect(page.getByTestId('m-watch')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('m-back').tap();
+    await page.getByTestId('m-tab-home').tap();
+    await expect(page.getByTestId('m-home-watchlist')).toContainText('Chainlink');
+  });
+
+  test('buy in a few taps: amount pad, review, hold to confirm; it shows on Home, the coin page and Activity', async ({ page }) => {
+    await freshPhone(page);
+    await page.getByTestId('m-first-buy').tap();
+    const flow = page.getByTestId('m-trade-flow');
+    await expect(flow).toHaveAttribute('data-step', 'pick');
+    await flow.getByTestId('m-pick-search').fill('eth');
+    await flow.getByTestId('m-pick-ETH').tap();
+    await expect(flow).toHaveAttribute('data-step', 'amount');
+    for (const k of ['2', '5', '0', '.', '7', '5', '9']) await flow.getByTestId(`m-key-${k}`).tap();
+    await expect(flow.getByTestId('m-amount-value')).toHaveText('$250.75'); // two decimals only
+    await flow.getByTestId('m-key-back').tap();
+    await expect(flow.getByTestId('m-amount-value')).toHaveText('$250.7');
+    // Switch to coins and back.
+    await flow.getByTestId('m-unit-swap').tap();
+    await expect(flow.getByTestId('m-amount-value')).toContainText('ETH');
+    await flow.getByTestId('m-unit-swap').tap();
+    // More than the cash: a clear message, no review.
+    for (let i = 0; i < 6; i++) await flow.getByTestId('m-key-back').tap();
+    for (const k of ['3', '0', '0', '0', '0']) await flow.getByTestId(`m-key-${k}`).tap();
+    await expect(flow.getByTestId('m-amount-value')).toHaveText('$30,000');
+    await expect(flow.getByTestId('m-flow-note')).toContainText('more than your');
+    await expect(flow.getByTestId('m-review')).toBeDisabled();
+    await flow.getByTestId('m-preset-500').tap();
+    await flow.getByTestId('m-review').tap();
+    await expect(flow).toHaveAttribute('data-step', 'review');
+    await expect(flow.getByTestId('m-review-total')).toHaveText(/^\$500\.\d\d$/);
+
+    // Letting go early does nothing.
+    await hold(page, 150);
+    await expect(flow.getByTestId('m-hold-confirm')).toContainText('Keep holding');
+    await expect(flow).toHaveAttribute('data-step', 'review');
+    await hold(page);
+    await expect(flow.getByTestId('m-trade-done')).toContainText('Bought');
+    await expect(flow.getByTestId('m-trade-done')).toContainText('ETH at $');
+    await flow.getByTestId('m-done-view').tap();
+
+    await expect(page).toHaveURL(/\/asset\/ETH$/);
+    await expect(page.getByTestId('m-holding')).toContainText('ETH');
+    await expect(page.getByTestId('m-position')).toContainText('Bought');
+    await expect(page.getByTestId('m-asset-sell')).toBeVisible();
+    await page.getByTestId('m-back').tap();
+    await page.getByTestId('m-tab-home').tap();
+    await expect(page.getByTestId('m-assets')).toContainText('Ethereum');
+    await expect(page.getByTestId('m-asset-row-USDT')).toContainText('Cash');
+    // Bought a moment ago: no day's history to draw yet.
+    await expect(page.getByTestId('m-home-chart')).toHaveCount(0);
+    await page.getByTestId('m-tab-activity').tap();
+    await expect(page.getByTestId('m-deal').first()).toContainText('Bought ETH');
+  });
+
+  test('sell what you hold; a set-price buy waits under Activity and cancels with a tap', async ({ page }) => {
+    await freshPhone(page, '/asset/BTC');
+    await page.getByTestId('m-asset-buy').tap();
+    const flow = page.getByTestId('m-trade-flow');
+    await flow.getByTestId('m-preset-100').tap();
+    await flow.getByTestId('m-review').tap();
+    await hold(page);
+    await flow.getByTestId('m-done').tap();
+
+    // Sell all of it from the coin page.
+    await page.getByTestId('m-asset-sell').tap();
+    await expect(flow.locator('h2')).toHaveText('Sell Bitcoin');
+    await flow.getByTestId('m-preset-max').tap();
+    await flow.getByTestId('m-review').tap();
+    await expect(flow.getByTestId('m-review-sheet')).toContainText('You get');
+    await hold(page);
+    await expect(flow.getByTestId('m-trade-done')).toContainText('Sold');
+    await flow.getByTestId('m-done').tap();
+    await expect(page.getByTestId('m-asset-sell')).toHaveCount(0);
+
+    // The centre button: a set-price buy well below the market.
+    await page.getByTestId('m-back').tap();
+    await page.getByTestId('m-tab-trade').tap();
+    await page.getByTestId('m-act-buy').tap();
+    await flow.getByTestId('m-pick-SOL').tap();
+    await flow.getByTestId('m-preset-50').tap();
+    await flow.getByTestId('m-flow-options').tap();
+    await flow.getByRole('button', { name: 'Set a price' }).tap();
+    const price = flow.getByTestId('m-limit-price').locator('input');
+    await price.fill('100');
+    await price.press('Enter');
+    await flow.getByTestId('m-options-done').tap();
+    await expect(flow.getByTestId('m-flow-options')).toContainText('At $100');
+    await flow.getByTestId('m-review').tap();
+    await expect(flow.getByTestId('m-review-sheet')).toContainText('set by you');
+    await hold(page);
+    await expect(flow.getByTestId('m-trade-done')).toContainText('Order placed');
+    await flow.getByTestId('m-done').tap();
+
+    await page.getByTestId('m-tab-activity').tap();
+    await expect(page.getByTestId('m-open-order')).toHaveCount(1);
+    await expect(page.getByTestId('m-open-order')).toContainText('Limit buy SOL');
+    await page.getByTestId('m-open-order').getByRole('button', { name: /Cancel/ }).tap();
+    await expect(page.getByTestId('m-open-order')).toHaveCount(0);
+    await expect(page.getByTestId('m-deal').first()).toContainText('Cancelled');
+    await expect(page.getByTestId('m-deal').filter({ hasText: 'Sold BTC' })).toHaveCount(1);
+  });
+
+  test('price alerts from the coin page land under Activity', async ({ page }) => {
+    await freshPhone(page, '/asset/ETH');
+    await page.getByTestId('m-alert').tap();
+    const sheet = page.getByTestId('m-alert-sheet');
+    await sheet.getByTestId('m-alert-10').tap();
+    await sheet.getByTestId('m-alert-create').tap();
+    await expect(sheet.getByTestId('m-alert-list').locator('li')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('m-alert')).toHaveClass(/on/);
+    await page.getByTestId('m-back').tap();
+    await page.goto('/activity?tab=alerts');
+    await expect(page.getByTestId('m-price-alerts')).toContainText('ETH rises to');
+  });
+
+  test('pro chart: from the coin page, with the full order ticket and a way back', async ({ page }) => {
+    await freshPhone(page, '/asset/ETH');
+    await page.getByTestId('m-pro-chart').tap();
     await expect(page).toHaveURL(/\/terminal$/);
     await expect(page.getByTestId('m-symbol')).toContainText('ETH');
     await expect(page.getByTestId('price-chart')).toBeVisible();
     await page.getByTestId('m-tf-5m').tap();
     await expect(page.getByTestId('m-tf-5m')).toHaveClass(/on/);
-
-    // Buy → order sheet → market order.
     await page.getByTestId('m-buy').tap();
     const sheet = page.getByTestId('m-order-sheet');
-    await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId('m-side-buy')).toHaveAttribute('aria-pressed', 'true');
-    await expect(sheet.getByTestId('m-order-preview')).toContainText('Cost');
-    const qty = Number(await sheet.getByTestId('m-qty').locator('input').inputValue());
-    await sheet.getByRole('button', { name: /Increase Volume/ }).tap();
-    await expect.poll(async () => Number(await sheet.getByTestId('m-qty').locator('input').inputValue())).toBeGreaterThan(qty);
-    await sheet.getByTestId('m-order-submit').tap();
-    await expect(sheet).toHaveCount(0);
-    await expect(page.locator('.m-tab .m-badge')).toHaveText('1');
-
-    // Trade tab: account + the position; its sheet moves SL / TP and closes it.
-    await page.getByTestId('m-tab-trade').tap();
-    await expect(page.getByTestId('m-account')).toContainText('Equity');
-    await expect(page.getByTestId('m-position')).toHaveCount(1);
-    await expect(page.getByTestId('m-position')).toContainText('ETH');
-    await page.getByTestId('m-position').tap();
-    const pos = page.getByTestId('m-position-sheet');
-    await pos.getByRole('button', { name: /Increase Stop loss/ }).tap();
-    await pos.getByTestId('m-save-levels').tap();
-    await expect(page.locator('.toast').last()).toContainText('Levels updated');
-    await pos.getByTestId('m-close-position').tap();
-    await expect(pos).toHaveCount(0);
-    await expect(page.getByTestId('m-position')).toHaveCount(0);
-
-    // History: the closing deal carries its realized P/L.
-    await page.getByTestId('m-tab-history').tap();
-    await expect(page.getByTestId('m-history-summary')).toContainText('Profit');
-    await expect(page.getByTestId('m-deal')).toHaveCount(2);
-    await expect(page.getByTestId('m-deal').first()).toContainText('close');
-    await expect(page.getByTestId('m-deal').first().locator('.m-row-pnl')).toHaveText(/^[+-−]?\d/);
-  });
-
-  test('quotes: hold a row for its actions; the pencil removes and drag-reorders symbols', async ({ page }) => {
-    await freshPhone(page);
-    const cdp = await page.context().newCDPSession(page);
-    const r = (await page.getByTestId('m-quote-ETH').boundingBox())!;
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: r.x + 60, y: r.y + r.height / 2 }] } as never);
-    await page.waitForTimeout(650);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } as never);
-    // The sheet stays open after the finger lifts, and the hold doesn't open the chart.
-    const sheet = page.getByTestId('m-quote-sheet');
-    await expect(sheet).toBeVisible();
-    await expect(page).toHaveURL(/\/watchlist$/);
-    await sheet.getByTestId('m-quote-trade').tap();
-    await expect(page.getByTestId('m-order-sheet')).toContainText('ETH');
-    await page.keyboard.press('Escape');
-
-    await page.getByTestId('m-edit-quotes').tap();
-    const order = () => page.locator('.m-edit-row b').allInnerTexts();
-    const before = await order();
-    await page.getByRole('button', { name: 'Remove XRP' }).tap();
-    const left = before.filter((x) => x !== 'XRP');
-    expect(await order()).toEqual(left);
-    // Drag the first symbol two rows down.
-    const h = (await page.getByRole('button', { name: `Drag to reorder ${left[0]}` }).boundingBox())!;
-    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + 112, { steps: 6 });
-    await page.mouse.up();
-    await expect.poll(order).toEqual([left[1], left[2], left[0], ...left.slice(3)]);
-    await page.getByTestId('m-edit-done').tap();
-    await expect(page.getByTestId('m-quotes').locator('li').first()).toHaveAttribute('data-testid', `m-quote-${left[1]}`);
-    await expect(page.getByTestId('m-quote-XRP')).toHaveCount(0);
-  });
-
-  test('pending orders from the sheet show under Trade and cancel with a tap', async ({ page }) => {
-    await freshPhone(page, '/terminal');
-    await page.getByTestId('m-sell').tap();
-    const sheet = page.getByTestId('m-order-sheet');
-    await sheet.getByRole('radio', { name: 'Stop' }).or(sheet.getByRole('button', { name: 'Stop', exact: true })).first().tap();
-    await expect(sheet.getByTestId('m-price')).toBeVisible();
+    await sheet.getByRole('button', { name: 'Stop', exact: true }).tap();
     await expect(sheet.getByTestId('m-order-submit')).toContainText('stop @');
-    await sheet.getByTestId('m-order-submit').tap();
-    await page.getByTestId('m-tab-trade').tap();
-    await expect(page.getByTestId('m-order')).toHaveCount(1);
-    await expect(page.getByTestId('m-order')).toContainText('sell stop');
-    await page.getByTestId('m-order').getByRole('button', { name: /Cancel/ }).tap();
-    await expect(page.getByTestId('m-order')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByTestId('m-back').tap();
+    await expect(page).toHaveURL(/\/asset\/ETH$/);
   });
 
   test('chart gestures: pinch to zoom, long-press crosshair, tap to clear', async ({ page }) => {
@@ -1895,8 +1976,8 @@ test.describe('Phone app', () => {
     await expect(settings).toHaveCount(0);
   });
 
-  test('menu: account, deposit, desktop pages full screen with a back button, news', async ({ page }) => {
-    await freshPhone(page, '/menu');
+  test('you: account, deposit, desktop pages full screen with a back button, news', async ({ page }) => {
+    await freshPhone(page, '/you');
     await expect(page.getByTestId('m-profile')).toBeVisible();
     await page.getByTestId('m-deposit').tap();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -1911,14 +1992,18 @@ test.describe('Phone app', () => {
       // No sideways scrolling of the page itself.
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
       await page.getByTestId('m-back').tap();
-      await expect(page).toHaveURL(/\/menu$/);
+      await expect(page).toHaveURL(/\/you$/);
     }
     await page.getByTestId('m-menu-news').tap();
     await expect(page.getByTestId('news-story').first()).toBeVisible();
-    // The feed sits below the screen header (not the desktop dock's overlay).
     const head = (await page.locator('.m-header').boundingBox())!;
     expect((await page.locator('.m-news').boundingBox())!.y).toBeGreaterThanOrEqual(head.y + head.height - 1);
     await page.getByRole('radio', { name: 'Calendar' }).or(page.getByRole('button', { name: 'Calendar', exact: true })).first().tap();
     await expect(page.locator('.nd-ev').first()).toBeVisible();
+    // Old phone paths still land somewhere sensible.
+    await page.goto('/watchlist');
+    await expect(page).toHaveURL(/\/markets$/);
+    await page.goto('/menu');
+    await expect(page).toHaveURL(/\/you$/);
   });
 });

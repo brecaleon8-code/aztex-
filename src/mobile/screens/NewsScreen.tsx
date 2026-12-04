@@ -10,7 +10,7 @@ export function NewsScreen() {
   const now = useNow(1000);
   return (
     <div className="m-page">
-      <MHeader title="News" back="/menu" />
+      <MHeader title="News" back="/you" />
       <div className="m-filters">
         <Segmented
           full

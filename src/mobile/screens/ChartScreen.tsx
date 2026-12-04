@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { ChevronDown, FunctionSquare, PencilRuler, Settings2, X, Eye, EyeOff } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronDown, ChevronLeft, FunctionSquare, PencilRuler, Settings2, X, Eye, EyeOff } from 'lucide-react';
 import { useMarketStore } from '@/stores/useMarketStore';
 import { useChartStore } from '@/stores/useChartStore';
 import { indicatorLabel } from '@/lib/indicators/compute';
@@ -26,9 +27,9 @@ const TOOL_NAMES: Partial<Record<DrawingTool, string>> = {
 };
 
 /**
- * Full-screen chart (TradingView app): symbol and timeframe up top, indicators / drawing tools /
- * settings as sheets, and MT5's Sell | Buy bar at the bottom. Drag to pan, pinch to zoom,
- * long-press for the crosshair.
+ * The Pro chart, for traders who want it on the phone too: candles, timeframes, indicators,
+ * drawing tools and the full order ticket (Sell | Buy at the bottom). Drag to pan, pinch to zoom,
+ * long-press for the crosshair. The back button returns to the coin's page.
  */
 export function ChartScreen() {
   const symbol = useMarketStore((s) => s.selected);
@@ -37,6 +38,7 @@ export function ChartScreen() {
   const { indicators, tool, setTool, openEditor, toggleIndicatorHidden, removeIndicator } = useChartStore();
   const open = useMobileStore((s) => s.open);
   const flash = useTickFlash(asset.price);
+  const navigate = useNavigate();
   const size = ticketSizeAt(asset.ask);
 
   // Drawings belong to a symbol/timeframe, as on desktop.
@@ -47,6 +49,9 @@ export function ChartScreen() {
   return (
     <div className="m-page m-chart-page" data-testid="m-chart">
       <header className="m-chart-head">
+        <button className="m-icon-btn" onClick={() => navigate(`/asset/${symbol}`)} aria-label="Back" data-testid="m-back">
+          <ChevronLeft size={24} />
+        </button>
         <button className="m-sym-btn" onClick={() => open({ kind: 'symbol', purpose: 'chart' })} data-testid="m-symbol">
           <span className="m-sym">
             {symbol}

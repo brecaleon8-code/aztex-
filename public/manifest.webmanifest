@@ -3,7 +3,7 @@
   "name": "Aztex",
   "short_name": "Aztex",
   "description": "Crypto trading terminal: quotes, charts, one-tap orders, positions and history.",
-  "start_url": "/watchlist",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

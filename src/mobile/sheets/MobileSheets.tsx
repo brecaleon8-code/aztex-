@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Check, Plus, Bell, CandlestickChart, Trash2, Eye, EyeOff, X, SlidersHorizontal, Crosshair, TrendingUp, Minus, AlignJustify, Square, Brush, Type, Ruler, ZoomIn, Magnet, Lock, LockOpen, Undo2, type LucideIcon } from 'lucide-react';
+import { Search, Plus, Bell, CandlestickChart, Trash2, Eye, EyeOff, X, SlidersHorizontal, Crosshair, TrendingUp, Minus, AlignJustify, Square, Brush, Type, Ruler, ZoomIn, Magnet, Lock, LockOpen, Undo2, ArrowDownToLine, ArrowUpFromLine, type LucideIcon } from 'lucide-react';
 import { useMarketStore } from '@/stores/useMarketStore';
 import { usePositionStore } from '@/stores/usePositionStore';
 import { useChartStore } from '@/stores/useChartStore';
 import { toChartIndicator, useStudioStore } from '@/stores/useStudioStore';
 import { closePosition, modifyLevels } from '@/stores/trading';
-import { alertAt } from '@/stores/quickTrade';
+import { usePriceAlertStore } from '@/stores/usePriceAlertStore';
+import { toast } from '@/stores/useToastStore';
+import { useUiStore } from '@/stores/useUiStore';
 import { ASSET_UNIVERSE } from '@/lib/mock/assets';
 import { tickSize } from '@/lib/mock/orderbook';
 import { indicatorLabel } from '@/lib/indicators/compute';
@@ -18,6 +20,9 @@ import type { DrawingTool } from '@/types';
 import { useMobileStore, type MobileSheet } from '../useMobileStore';
 import { BottomSheet } from '../BottomSheet';
 import { OrderSheet } from './OrderSheet';
+import { TradeFlow } from './TradeFlow';
+import { CoinIcon } from '../ui';
+import { priceUsd } from '../pocket';
 import { Stepper, decimalsOf } from './Stepper';
 
 /** Whichever sheet is open (one at a time). */
@@ -30,14 +35,18 @@ export function MobileSheets() {
 
 function SheetFor({ sheet, close }: { sheet: MobileSheet; close: () => void }) {
   switch (sheet.kind) {
+    case 'trade':
+      return <TradeFlow side={sheet.side} symbol={sheet.symbol} onClose={close} />;
+    case 'actions':
+      return <ActionsSheet onClose={close} />;
+    case 'alert':
+      return <AlertSheet symbol={sheet.symbol} onClose={close} />;
     case 'order':
       return <OrderSheet onClose={close} side={sheet.side} type={sheet.type} price={sheet.price} symbol={sheet.symbol} />;
     case 'position':
       return <PositionSheet id={sheet.id} onClose={close} />;
     case 'symbol':
-      return <SymbolSheet purpose={sheet.purpose} onClose={close} />;
-    case 'quote':
-      return <QuoteSheet symbol={sheet.symbol} onClose={close} />;
+      return <SymbolSheet onClose={close} />;
     case 'indicators':
       return <IndicatorsSheet onClose={close} />;
     case 'tools':
@@ -157,17 +166,16 @@ function PositionSheet({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-/** Symbol search: pick the chart's symbol, or add / remove watchlist symbols. */
-function SymbolSheet({ purpose, onClose }: { purpose: 'chart' | 'watch'; onClose: () => void }) {
+/** Symbol search for the pro chart. */
+function SymbolSheet({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
   const assets = useMarketStore((s) => s.assets);
-  const watchlist = useMarketStore((s) => s.watchlist);
   const results = useMemo(() => {
     const s = q.trim().toLowerCase();
     return ASSET_UNIVERSE.filter((a) => !s || a.symbol.toLowerCase().includes(s) || a.name.toLowerCase().includes(s));
   }, [q]);
   return (
-    <BottomSheet title={purpose === 'chart' ? 'Symbol' : 'Add to quotes'} onClose={onClose} testId="m-symbol-sheet" tall>
+    <BottomSheet title="Symbol" onClose={onClose} testId="m-symbol-sheet" tall>
       <label className="m-search">
         <Search size={16} />
         <input autoFocus placeholder="Search crypto" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search crypto" />
@@ -175,20 +183,17 @@ function SymbolSheet({ purpose, onClose }: { purpose: 'chart' | 'watch'; onClose
       <ul className="m-list flush">
         {results.map((a) => {
           const px = assets[a.symbol];
-          const inList = watchlist.includes(a.symbol);
           return (
             <li key={a.symbol}>
               <button
                 className="m-row"
                 onClick={() => {
-                  if (purpose === 'chart') {
-                    useMarketStore.getState().select(a.symbol);
-                    onClose();
-                  } else useMarketStore.getState().toggleWatch(a.symbol);
+                  useMarketStore.getState().select(a.symbol);
+                  onClose();
                 }}
                 data-testid={`m-pick-${a.symbol}`}
               >
-                <span className="m-q-badge">{a.symbol.slice(0, 1)}</span>
+                <CoinIcon symbol={a.symbol} size={32} />
                 <span className="m-row-main">
                   <b>{a.symbol}</b>
                   <span className="m-row-sub">{a.name}</span>
@@ -199,7 +204,6 @@ function SymbolSheet({ purpose, onClose }: { purpose: 'chart' | 'watch'; onClose
                     <span className={`mono ${px.change24h >= 0 ? 'up' : 'down'}`}>{fmtPct(px.change24h)}</span>
                   </span>
                 )}
-                {purpose === 'watch' && <span className={`m-add ${inList ? 'on' : ''}`}>{inList ? <Check size={16} /> : <Plus size={16} />}</span>}
               </button>
             </li>
           );
@@ -209,69 +213,95 @@ function SymbolSheet({ purpose, onClose }: { purpose: 'chart' | 'watch'; onClose
   );
 }
 
-/** Long-press / ⋯ on a quote (MT5): trade, chart, alert, remove. */
-function QuoteSheet({ symbol, onClose }: { symbol: string; onClose: () => void }) {
-  const a = useMarketStore((s) => s.assets[symbol]);
+/** The centre tab button: the four things people come to do. */
+function ActionsSheet({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const { open } = useMobileStore.getState();
+  const items: { icon: LucideIcon; label: string; sub: string; run: () => void; testId: string }[] = [
+    { icon: Plus, label: 'Buy', sub: 'Buy crypto with cash', run: () => open({ kind: 'trade', side: 'buy' }), testId: 'm-act-buy' },
+    { icon: Minus, label: 'Sell', sub: 'Sell crypto for cash', run: () => open({ kind: 'trade', side: 'sell' }), testId: 'm-act-sell' },
+    {
+      icon: ArrowDownToLine,
+      label: 'Deposit',
+      sub: 'Add crypto or cash',
+      run: () => {
+        onClose();
+        useUiStore.getState().openDeposit();
+      },
+      testId: 'm-act-deposit',
+    },
+    {
+      icon: ArrowUpFromLine,
+      label: 'Withdraw',
+      sub: 'Send to a bank or wallet',
+      run: () => {
+        onClose();
+        navigate('/account');
+      },
+      testId: 'm-act-withdraw',
+    },
+  ];
   return (
-    <BottomSheet
-      title={symbol}
-      sub={
-        <span className="mono">
-          {fmtPrice(a.bid)} / {fmtPrice(a.ask)} · <span className={a.change24h >= 0 ? 'up' : 'down'}>{fmtPct(a.change24h)}</span>
-        </span>
-      }
-      onClose={onClose}
-      testId="m-quote-sheet"
-    >
-      <div className="m-card">
-        <button className="m-item" onClick={() => open({ kind: 'order', symbol })} data-testid="m-quote-trade">
-          <span className="m-item-icon">
-            <Plus size={18} />
-          </span>
-          <span className="m-item-label">New order</span>
-        </button>
-        <button
-          className="m-item"
-          onClick={() => {
-            useMarketStore.getState().select(symbol);
-            onClose();
-            navigate('/terminal');
-          }}
-        >
-          <span className="m-item-icon">
-            <CandlestickChart size={18} />
-          </span>
-          <span className="m-item-label">Chart</span>
-        </button>
-        <button
-          className="m-item"
-          onClick={() => {
-            alertAt(symbol, a.price);
-            onClose();
-          }}
-          data-testid="m-quote-alert"
-        >
-          <span className="m-item-icon">
-            <Bell size={18} />
-          </span>
-          <span className="m-item-label">Alert at {fmtPrice(a.price)}</span>
-        </button>
-        <button
-          className="m-item danger"
-          onClick={() => {
-            useMarketStore.getState().removeWatch(symbol);
-            onClose();
-          }}
-          data-testid="m-quote-remove"
-        >
-          <span className="m-item-icon">
-            <Trash2 size={18} />
-          </span>
-          <span className="m-item-label">Remove from quotes</span>
-        </button>
+    <BottomSheet title="Trade" onClose={onClose} testId="m-actions-sheet">
+      <div className="m-act-grid">
+        {items.map(({ icon: Icon, label, sub, run, testId }) => (
+          <button key={label} className={label === 'Buy' ? 'primary' : ''} onClick={run} data-testid={testId}>
+            <span className="m-act-icon">
+              <Icon size={22} />
+            </span>
+            <b>{label}</b>
+            <span>{sub}</span>
+          </button>
+        ))}
       </div>
+    </BottomSheet>
+  );
+}
+
+/** Price alert: a level a few percent away, or any price; the coin's alerts listed under it. */
+function AlertSheet({ symbol, onClose }: { symbol: string; onClose: () => void }) {
+  const a = useMarketStore((s) => s.assets[symbol]);
+  const all = usePriceAlertStore((s) => s.alerts);
+  const alerts = all.filter((x) => x.symbol === symbol);
+  const t = tickSize(a.price);
+  const [price, setPrice] = useState(() => Math.round((a.price * 1.05) / t) * t);
+  const add = (p: number) => {
+    usePriceAlertStore.getState().add(symbol, p, a.price);
+    toast({ kind: 'success', title: `Alert set for ${symbol}`, detail: `When it ${p >= a.price ? 'rises' : 'falls'} to ${priceUsd(p)}` });
+  };
+  return (
+    <BottomSheet title={`Alert me about ${symbol}`} sub={`Now ${priceUsd(a.price)}`} onClose={onClose} testId="m-alert-sheet">
+      <div className="m-presets wide">
+        {[-10, -5, 5, 10].map((pct) => (
+          <button key={pct} onClick={() => setPrice(Math.round((a.price * (1 + pct / 100)) / t) * t)} data-testid={`m-alert-${pct}`}>
+            {pct > 0 ? '+' : ''}
+            {pct}%
+          </button>
+        ))}
+      </div>
+      <Stepper label="Alert price" value={price} step={t * 10} onChange={setPrice} decimals={decimalsOf(t)} testId="m-alert-price" />
+      <button className="m-cta" onClick={() => add(price)} data-testid="m-alert-create">
+        Alert me at {priceUsd(price)}
+      </button>
+      {alerts.length > 0 && (
+        <>
+          <div className="m-section-head">Your alerts</div>
+          <ul className="m-list flush" data-testid="m-alert-list">
+            {alerts.map((x) => (
+              <li key={x.id} className="m-row">
+                <Bell size={16} className="dim" />
+                <span className="m-row-main">
+                  <b className="num">{priceUsd(x.price)}</b>
+                  <span className="m-row-sub">When it {x.direction === 'above' ? 'rises' : 'falls'} to this price</span>
+                </span>
+                <button className="m-icon-btn" onClick={() => usePriceAlertStore.getState().remove(x.id)} aria-label={`Remove alert at ${priceUsd(x.price)}`}>
+                  <X size={17} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </BottomSheet>
   );
 }

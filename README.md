@@ -198,31 +198,41 @@ The wallet (balance, Deposit, Withdraw) is its own menu beside it.
 
 ## Phone app
 
-On a phone-sized screen (≤ 760 px wide, or a landscape phone), Aztex becomes a phone app (`src/mobile/`). It takes its layout from MT5 for iOS/Android and its chart feel from TradingView mobile. Desktop shows the same app inside a phone frame when the layout is set to **Mobile**.
+On a phone-sized screen (≤ 760 px wide, or a landscape phone), Aztex becomes a phone app (`src/mobile/`). The phone is the simple side of Aztex: check your money, see what's moving, and buy or sell in a few taps. The data-heavy tools live on the web and desktop. Desktop shows the same app inside a phone frame when the layout is set to **Mobile**.
 
-- **Bottom tabs:** Quotes · Chart · Trade · History · Menu. Trade shows a badge with the open position count.
-- **Quotes**, laid out like MT5's (Simple / Advanced switch in the header):
-  - **Advanced** (default): each row has the last tick time, the symbol and the spread in points. Next to them are the bid over the day's low and the ask over the day's high.
-  - **Simple:** symbol with 24h change, bid and ask, under a column header.
-  - Prices use MT5's digits: the two digits that move are big, and with 3+ decimals the last digit is raised (`0.58|23|3`). Each price is coloured by its last tick until the next one (`mobile/quoteFormat.ts`, unit-tested). In the light theme, up/down colours are darkened so they stay readable.
-  - Tap a row for its chart. Hold it for New order / Chart / Alert at price / Remove.
-  - The **pencil** edits the list: tap the red button to remove a symbol, drag the handle to reorder. **+** adds symbols.
-- **Chart.** Full screen, with symbol and price at the top and timeframe chips. Indicator chips let you edit, hide or remove each one.
-  - **Touch:** drag to pan, **pinch** to zoom (around your fingers, or pinned to the latest candle while live), **long-press** for a crosshair. The crosshair stays until you tap; drag to move it.
-  - **Bottom bar:** **Sell | volume | Buy**.
-  - Sheets for **symbol search**, **indicators**, **drawing tools** (cross, trend, horizontal, Fib, rectangle, brush, text, measure, zoom, magnet, lock, hide, undo, clear) and **chart settings**.
-- **Order sheet** (MT5's trade screen):
-  - Sell/Buy toggle with live bid/ask, and Market / Limit / Stop.
-  - Volume stepper (press and hold to repeat) with 1/5/10/25 % of equity.
-  - Price stepper for pending orders; SL / TP steppers; OCO bracket switch.
-  - Cost, fee, risk and reward preview, and one big confirm button.
-- **Trade.** Equity, balance, margin in positions, holdings and realized P/L, then positions and pending orders (tap × to cancel). Tap a position for its sheet: P/L, R multiple, move SL / TP (also moves live bracket orders: `modifyLevels` in `stores/trading.ts`), or close it.
-- **History.** Today / Week / Month / All. Shows profit, fees and win rate, then deals by day with realized P/L. Closing orders record their P/L in `OrderRecord.pnl`. Switch to Orders for every order and its status.
-- **Menu.** Profile, Deposit / Withdraw, then:
-  - Markets, On-chain (with alert badge), News & calendar, OTC, Community and Account. These open full screen with a back button and are laid out in one column.
-  - Chart settings and Studio.
-  - Theme (System/Dark/Light), data feed, and **Add to home screen**.
-- **Installable.** `public/manifest.webmanifest` and Apple meta tags make it a home-screen app. It opens on Quotes, runs full screen, and respects notch and home-indicator safe areas.
+It borrows what works in consumer finance apps (a big balance with a line you can drag through, an amount pad, swipeable cards) and keeps its own look: calm graphite or paper, one green for actions, and the logo's **pixel X** as the signature. That X is the centre Trade button, the hold-to-confirm fill steps across in pixel blocks, and it assembles cell by cell when an order goes through.
+
+- **Tabs:** Home · Markets · **Trade** (centre button) · Activity · You.
+- **Home:**
+  - The portfolio value. Its 24h line shows the account's value through the day; a position only moves it from when it was opened (`valueSeries` in `mobile/pocket.ts`, unit-tested). Drag along the line to read any point.
+  - Buy, Sell, Deposit and Withdraw.
+  - Your assets with an allocation bar.
+  - **What's moving:** swipeable cards for the day's biggest mover, big exchange flows on-chain and important headlines, your coins first (`mobile/signals.ts`).
+  - Your watchlist.
+  - The eye button hides every amount, for using the app in public. A cash-only account gets a welcome card instead of a flat line.
+- **Markets:** search, then Watchlist / All coins / Gainers / Losers, each row with a 24h line and a change badge.
+- **Coin page** (`/asset/BTC`):
+  - Big price and a line chart with 1H / 1D / 1W / 1M / 1Y. Drag through it to read the price and time at any point.
+  - What you hold (value, return, today's move, each position with its stop and target).
+  - Key numbers, the coin's latest big on-chain moves, headlines and a short "About".
+  - Star to add it to the watchlist; bell for price alerts (±5/10% or any price).
+  - Sell / Buy stay at the bottom; the candle icon opens the **Pro chart**.
+- **Buying and selling** (`mobile/sheets/TradeFlow.tsx`):
+  - Pick a coin (sell lists only what you hold).
+  - Type an amount on the big pad in dollars or coins (⇅ switches), or use $50 / $100 / $500 / Max (25% / 50% / All when selling). It stops you at your cash, at what you hold and at $1 minimum.
+  - **Options:** market price or a set price, and for buys an automatic stop loss and take profit.
+  - **Review** shows price, amount, fee and the total, then **hold to confirm**. Letting go early does nothing.
+  - The done screen says what happened in plain words: bought, sold, part filled, or waiting at your price.
+  - Sells close trading positions first, then sell wallet coins at the bid (`mobile/pocketTrade.ts`, unit-tested).
+- **Activity:** open orders with Cancel, then every trade by day in plain words ("Bought ETH", "Limit buy SOL · Cancelled") with realized P/L on closes. The Alerts tab lists price alerts and on-chain alerts.
+- **You:** profile and fee tier, cash and invested, Deposit / Withdraw, Discovery, News, Community, OTC desk, Account and Studio (full screen with a back button), and settings: theme, prices (simulated or live), Pro chart colours and **Add to home screen**.
+- **Pro chart** (`/terminal` on a phone), for traders who want it:
+  - Candles, timeframe chips and indicator chips.
+  - **Touch:** drag to pan, **pinch** to zoom, **long-press** for a crosshair (it stays until you tap).
+  - Sheets for symbol search, indicators, drawing tools and chart settings.
+  - **Sell | volume | Buy** opens the full order ticket: market / limit / stop, volume stepper, SL / TP, OCO bracket, and a cost / fee / risk / reward preview.
+  - Tapping a position (from its coin page) opens its sheet: P/L, R multiple, move SL / TP, or close.
+- **Installable.** `public/manifest.webmanifest` and Apple meta tags make it a home-screen app. It opens on Home, runs full screen, and respects notch and home-indicator safe areas.
 
 ## Chart tools (TradingView style)
 
@@ -332,7 +342,7 @@ src/
   app/            App root, routing, news panel, gas ticker, market / on-chain / news feed wiring, Studio chart requests
     shell/        top bar + the one search field (searchCommands.tsx), app rail, workspace tab strip, status row
   workspace/      docked workspace: model, templates, LayoutRepository, link groups, dock host, window registry
-  mobile/         phone app: shell + bottom tabs, Quotes/Chart/Trade/History/Menu screens, bottom sheets, phone preview
+  mobile/         phone app: shell + tabs, Home/Markets/coin page/Activity/You, trade flow, Pro chart, sheets, phone preview
   modules/
     terminal/     chart/ (PriceChart, toolbar, indicator menu), order book, ticket, positions, P/L, command parser; windows/ (Monitor, Quote, Chart, Blotter, …)
     news/         News & events window

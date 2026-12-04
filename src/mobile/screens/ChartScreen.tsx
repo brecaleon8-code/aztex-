@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, ChevronLeft, FunctionSquare, PencilRuler, Settings2, X, Eye, EyeOff } from 'lucide-react';
 import { useMarketStore } from '@/stores/useMarketStore';
 import { useChartStore } from '@/stores/useChartStore';
@@ -39,6 +39,14 @@ export function ChartScreen() {
   const open = useMobileStore((s) => s.open);
   const flash = useTickFlash(asset.price);
   const navigate = useNavigate();
+  const location = useLocation();
+  // Back goes to the coin's page without growing the history: step back when that's where we came
+  // from (and the coin hasn't changed), otherwise put the coin's page in this one's place.
+  const back = () => {
+    const from = (location.state as { from?: string } | null)?.from;
+    if (from === `/asset/${symbol}` && location.key !== 'default') navigate(-1);
+    else navigate(`/asset/${symbol}`, { replace: true });
+  };
   const size = ticketSizeAt(asset.ask);
 
   // Drawings belong to a symbol/timeframe, as on desktop.
@@ -49,7 +57,7 @@ export function ChartScreen() {
   return (
     <div className="m-page m-chart-page" data-testid="m-chart">
       <header className="m-chart-head">
-        <button className="m-icon-btn" onClick={() => navigate(`/asset/${symbol}`)} aria-label="Back" data-testid="m-back">
+        <button className="m-icon-btn" onClick={back} aria-label="Back" data-testid="m-back">
           <ChevronLeft size={24} />
         </button>
         <button className="m-sym-btn" onClick={() => open({ kind: 'symbol', purpose: 'chart' })} data-testid="m-symbol">

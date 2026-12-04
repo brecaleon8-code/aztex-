@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Bell, CandlestickChart, Trash2, Eye, EyeOff, X, SlidersHorizontal, Crosshair, TrendingUp, Minus, AlignJustify, Square, Brush, Type, Ruler, ZoomIn, Magnet, Lock, LockOpen, Undo2, ArrowDownToLine, ArrowUpFromLine, type LucideIcon } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Search, Bell, TrendingDown, CandlestickChart, Trash2, Eye, EyeOff, X, SlidersHorizontal, Crosshair, TrendingUp, Minus, AlignJustify, Square, Brush, Type, Ruler, ZoomIn, Magnet, Lock, LockOpen, Undo2, ArrowDownToLine, ArrowUpFromLine, type LucideIcon } from 'lucide-react';
 import { useMarketStore } from '@/stores/useMarketStore';
 import { usePositionStore } from '@/stores/usePositionStore';
 import { useChartStore } from '@/stores/useChartStore';
@@ -69,6 +69,7 @@ function PositionSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const [sl, setSl] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   if (!p)
     return (
       <BottomSheet title="Position closed" onClose={onClose}>
@@ -156,7 +157,7 @@ function PositionSheet({ id, onClose }: { id: string; onClose: () => void }) {
           onClick={() => {
             useMarketStore.getState().select(p.symbol);
             onClose();
-            navigate('/terminal');
+            navigate('/terminal', { state: { from: pathname } });
           }}
         >
           <CandlestickChart size={15} /> Chart
@@ -217,9 +218,12 @@ function SymbolSheet({ onClose }: { onClose: () => void }) {
 function ActionsSheet({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const { open } = useMobileStore.getState();
-  const items: { icon: LucideIcon; label: string; sub: string; run: () => void; testId: string }[] = [
-    { icon: Plus, label: 'Buy', sub: 'Buy crypto with cash', run: () => open({ kind: 'trade', side: 'buy' }), testId: 'm-act-buy' },
-    { icon: Minus, label: 'Sell', sub: 'Sell crypto for cash', run: () => open({ kind: 'trade', side: 'sell' }), testId: 'm-act-sell' },
+  const trade: { icon: LucideIcon; label: string; sub: string; run: () => void; testId: string }[] = [
+    { icon: TrendingUp, label: 'Buy', sub: 'Gain if it rises', run: () => open({ kind: 'trade', side: 'buy' }), testId: 'm-act-buy' },
+    { icon: Minus, label: 'Sell', sub: 'Sell what you hold', run: () => open({ kind: 'trade', side: 'sell' }), testId: 'm-act-sell' },
+    { icon: TrendingDown, label: 'Short', sub: 'Gain if it falls', run: () => open({ kind: 'trade', side: 'short' }), testId: 'm-act-short' },
+  ];
+  const cash: { icon: LucideIcon; label: string; sub: string; run: () => void; testId: string }[] = [
     {
       icon: ArrowDownToLine,
       label: 'Deposit',
@@ -241,19 +245,19 @@ function ActionsSheet({ onClose }: { onClose: () => void }) {
       testId: 'm-act-withdraw',
     },
   ];
+  const tile = ({ icon: Icon, label, sub, run, testId }: (typeof trade)[number]) => (
+    <button key={label} className={label === 'Buy' ? 'primary' : ''} onClick={run} data-testid={testId}>
+      <span className="m-act-icon">
+        <Icon size={22} />
+      </span>
+      <b>{label}</b>
+      <span>{sub}</span>
+    </button>
+  );
   return (
     <BottomSheet title="Trade" onClose={onClose} testId="m-actions-sheet">
-      <div className="m-act-grid">
-        {items.map(({ icon: Icon, label, sub, run, testId }) => (
-          <button key={label} className={label === 'Buy' ? 'primary' : ''} onClick={run} data-testid={testId}>
-            <span className="m-act-icon">
-              <Icon size={22} />
-            </span>
-            <b>{label}</b>
-            <span>{sub}</span>
-          </button>
-        ))}
-      </div>
+      <div className="m-act-grid three">{trade.map(tile)}</div>
+      <div className="m-act-grid">{cash.map(tile)}</div>
     </BottomSheet>
   );
 }

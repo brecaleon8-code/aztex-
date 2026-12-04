@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Bell, CandlestickChart, ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import { Bell, CandlestickChart, ChevronLeft, ChevronRight, Star, TrendingDown, TrendingUp } from 'lucide-react';
 import { useMarketStore } from '@/stores/useMarketStore';
 import { usePositionStore } from '@/stores/usePositionStore';
 import { useWalletStore } from '@/stores/useWalletStore';
@@ -100,7 +100,8 @@ function Asset({ symbol }: { symbol: string }) {
             className="m-pro-btn"
             onClick={() => {
               useMarketStore.getState().select(symbol);
-              navigate('/terminal');
+              // The Pro chart's back button steps back here rather than opening this page again.
+              navigate('/terminal', { state: { from: `/asset/${symbol}` } });
             }}
             aria-label="Pro chart"
             data-testid="m-pro-chart"
@@ -125,13 +126,17 @@ function Asset({ symbol }: { symbol: string }) {
       </div>
 
       <footer className="m-buybar" data-testid="m-buybar">
-        {owns && (
+        {owns ? (
           <button className="m-cta ghost" onClick={() => open({ kind: 'trade', side: 'sell', symbol })} data-testid="m-asset-sell">
             Sell
           </button>
+        ) : (
+          <button className="m-cta ghost" onClick={() => open({ kind: 'trade', side: 'short', symbol })} data-testid="m-asset-short">
+            <TrendingDown size={18} /> Short
+          </button>
         )}
         <button className="m-cta" onClick={() => open({ kind: 'trade', side: 'buy', symbol })} data-testid="m-asset-buy">
-          {owns ? 'Buy' : `Buy ${a.name}`}
+          <TrendingUp size={18} /> Buy
         </button>
       </footer>
     </div>
@@ -176,9 +181,9 @@ function Holding({ symbol, hide }: { symbol: string; hide: boolean }) {
           <button key={x.id} className="m-holding-pos" onClick={() => open({ kind: 'position', id: x.id })} data-testid="m-position">
             <span>
               <b>
-                {x.side === 'Long' ? 'Bought' : 'Short'} {fmtQty(x.size)} at {priceUsd(x.entry)}
+                {x.side === 'Long' ? 'Bought' : 'Shorted'} {fmtQty(x.size)} at {priceUsd(x.entry)}
               </b>
-              <span className="dim">{x.bracket ? `Auto-sell: stop ${priceUsd(x.sl)} · target ${priceUsd(x.tp)}` : `Alerts at ${priceUsd(x.sl)} and ${priceUsd(x.tp)}`}</span>
+              <span className="dim">{x.bracket ? `${x.side === 'Long' ? 'Auto-sell' : 'Auto-close'}: stop ${priceUsd(x.sl)} · target ${priceUsd(x.tp)}` : `Alerts at ${priceUsd(x.sl)} and ${priceUsd(x.tp)}`}</span>
             </span>
             <span className={x.pnl >= 0 ? 'up' : 'down'}>{mask(moneySigned(x.pnl))}</span>
             <ChevronRight size={16} className="dim" />

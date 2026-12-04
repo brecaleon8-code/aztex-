@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowDownToLine, ArrowUpFromLine, Bell, Eye, EyeOff, Minus, Newspaper, Plus, Radar, Search, TrendingUp } from 'lucide-react';
+import { ArrowDownToLine, Bell, Eye, EyeOff, Minus, Newspaper, Radar, Search, TrendingDown, TrendingUp } from 'lucide-react';
 import { useMarketStore } from '@/stores/useMarketStore';
 import { usePositionStore } from '@/stores/usePositionStore';
 import { useWalletStore } from '@/stores/useWalletStore';
@@ -88,10 +88,10 @@ export function HomeScreen() {
         {hasHistory && <LineChart values={series} onScrub={setAt} height={168} minSpan={p.total * 0.004} testId="m-home-chart" />}
 
         <nav className="m-quick-actions" aria-label="Quick actions">
-          <QuickAction icon={<Plus size={22} />} label="Buy" onClick={() => open({ kind: 'trade', side: 'buy' })} testId="m-qa-buy" primary />
+          <QuickAction icon={<TrendingUp size={22} />} label="Buy" onClick={() => open({ kind: 'trade', side: 'buy' })} testId="m-qa-buy" primary />
           <QuickAction icon={<Minus size={22} />} label="Sell" onClick={() => open({ kind: 'trade', side: 'sell' })} testId="m-qa-sell" />
+          <QuickAction icon={<TrendingDown size={22} />} label="Short" onClick={() => open({ kind: 'trade', side: 'short' })} testId="m-qa-short" />
           <QuickAction icon={<ArrowDownToLine size={21} />} label="Deposit" onClick={() => useUiStore.getState().openDeposit()} testId="m-qa-deposit" />
-          <QuickAction icon={<ArrowUpFromLine size={21} />} label="Withdraw" onClick={() => navigate('/account')} />
         </nav>
 
         {!invested && (
@@ -171,7 +171,8 @@ function Assets({ hide }: { hide: boolean }) {
                 </span>
                 <span className="m-coinrow-right">
                   <b className="num">{mask(money(r.value))}</b>
-                  {cash ? <span className="dim">{Math.round(r.share * 100)}%</span> : <Change pct={r.change24h} />}
+                  {/* A short gains as the price falls: its move is shown from your side. */}
+                  {cash ? <span className="dim">{Math.round(r.share * 100)}%</span> : <Change pct={qty < 0 ? -r.change24h : r.change24h} />}
                 </span>
               </button>
             </li>

@@ -11,7 +11,7 @@ import { onPrices } from '@/stores/trading';
 import { FEE_TIERS } from '@/lib/account/fees';
 import { coinDecimals, dayLabel, exposuresOf, money, moneySigned, orderTitle, pointLabel, pressKey, seriesChange, sellableQty, timeAgo, toKeypad, valueSeries } from './pocket';
 import { buildSignals } from './signals';
-import { pocketBuy, pocketSell } from './pocketTrade';
+import { pocketBuy, pocketSell, pocketShort } from './pocketTrade';
 
 const pos = (p: Partial<Position>): Position => ({ id: 'p1', symbol: 'BTC', side: 'Long', size: 1, entry: 100, current: 100, tp: 120, sl: 90, pnl: 0, tpHit: false, slHit: false, orderType: 'market', openedAt: 0, ...p });
 
@@ -61,11 +61,17 @@ describe('money and labels', () => {
     expect(pointLabel(now, '1M')).toBe('4 Dec, 15:00');
     expect(pointLabel(now, '1Y')).toBe('4 Dec 2026');
   });
-  it('orders become plain sentences', () => {
-    expect(orderTitle({ side: 'Long', kind: 'market', symbol: 'BTC', status: 'filled', filledQty: 1 })).toBe('Bought BTC');
-    expect(orderTitle({ side: 'Short', kind: 'market', symbol: 'ETH', status: 'filled', filledQty: 1 })).toBe('Sold ETH');
-    expect(orderTitle({ side: 'Long', kind: 'limit', symbol: 'SOL', status: 'cancelled', filledQty: 0 })).toBe('Limit buy SOL');
-    expect(orderTitle({ side: 'Long', kind: 'limit', symbol: 'SOL', status: 'filled', filledQty: 2 })).toBe('Bought SOL at a set price');
+  it('orders become plain sentences; a sell that opens a position is a short', () => {
+    const o = (side: 'Long' | 'Short', kind: 'market' | 'limit', filledQty: number, reduceOnly = false) => orderTitle({ side, kind, symbol: 'BTC', status: filledQty ? 'filled' : 'new', filledQty, reduceOnly });
+    expect(o('Long', 'market', 1)).toBe('Bought BTC');
+    expect(o('Short', 'market', 1, true)).toBe('Sold BTC');
+    expect(o('Short', 'market', 1)).toBe('Shorted BTC');
+    expect(o('Long', 'market', 1, true)).toBe('Bought back BTC');
+    expect(o('Long', 'limit', 0)).toBe('Limit buy BTC');
+    expect(o('Short', 'limit', 0)).toBe('Limit short BTC');
+    expect(o('Short', 'limit', 0, true)).toBe('Limit sell BTC');
+    expect(o('Long', 'limit', 2)).toBe('Bought BTC at a set price');
+    expect(orderTitle({ side: 'Long', kind: 'close', symbol: 'ETH', status: 'filled', filledQty: 1, reduceOnly: true })).toBe('Closed ETH');
   });
 });
 
@@ -152,6 +158,22 @@ describe('phone trades', () => {
     expect(r).toMatchObject({ ok: true, filled: 2, pending: false });
     expect(usePositionStore.getState().positions).toHaveLength(0);
     expect(useWalletStore.getState().holdings.BTC).toBeCloseTo(1);
+  });
+  it('a short opens a position that gains as the price falls, with cash set aside and live exits', () => {
+    const r = pocketShort('BTC', 2, null, { sl: 110, tp: 80 });
+    expect(r).toMatchObject({ ok: true, filled: 2, avgPx: 99.5, pending: false });
+    const p = usePositionStore.getState().positions[0];
+    expect(p).toMatchObject({ side: 'Short', size: 2, entry: 99.5, sl: 110, tp: 80, bracket: true });
+    expect(useWalletStore.getState().balance).toBeLessThan(STARTING_BALANCE - 199);
+    setBtc(90);
+    expect(usePositionStore.getState().positions[0].pnl).toBeGreaterThan(0);
+    // Selling isn't a way to close it: there are no coins to sell.
+    expect(pocketSell('BTC', 1, null)).toEqual({ ok: false, error: 'No BTC to sell' });
+  });
+  it('a set-price short above the market waits as an order', () => {
+    const r = pocketShort('BTC', 1, 105, null);
+    expect(r).toMatchObject({ ok: true, filled: 0, pending: true });
+    expect(usePositionStore.getState().workingOrders[0]).toMatchObject({ side: 'Short', limitPrice: 105, bracket: false });
   });
   it('set-price sells only cover positions; nothing to sell is an error', () => {
     useWalletStore.setState({ holdings: { BTC: 2 } });

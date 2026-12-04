@@ -202,35 +202,31 @@ export function timeAgo(ms: number, now: number): string {
   return `${Math.round(s / (DAY / 1000))} d ago`;
 }
 
-/** An order as a line people read: "Bought BTC", "Limit buy ETH", "Sell stop SOL · cancelled". */
-export function orderTitle(o: Pick<OrderRecord, 'side' | 'kind' | 'symbol' | 'status' | 'filledQty'>): string {
+/**
+ * An order as a line people read: "Bought BTC", "Shorted ETH", "Bought back SOL", "Limit short BTC".
+ * A sell that opens a position is a short; a buy that only reduces a short is buying it back.
+ */
+export function orderTitle(o: Pick<OrderRecord, 'side' | 'kind' | 'symbol' | 'status' | 'filledQty' | 'reduceOnly'>): string {
   const buy = o.side === 'Long';
   const done = o.filledQty > 0;
-  let t: string;
+  const past = buy ? (o.reduceOnly ? 'Bought back' : 'Bought') : o.reduceOnly ? 'Sold' : 'Shorted';
+  const verb = buy ? (o.reduceOnly ? 'buy back' : 'buy') : o.reduceOnly ? 'sell' : 'short';
   switch (o.kind) {
     case 'market':
-      t = done ? `${buy ? 'Bought' : 'Sold'} ${o.symbol}` : `${buy ? 'Buy' : 'Sell'} ${o.symbol}`;
-      break;
+      return done ? `${past} ${o.symbol}` : `${verb[0].toUpperCase()}${verb.slice(1)} ${o.symbol}`;
     case 'close':
-      t = `Closed ${o.symbol}`;
-      break;
+      return `Closed ${o.symbol}`;
     case 'limit':
-      t = done ? `${buy ? 'Bought' : 'Sold'} ${o.symbol} at a set price` : `Limit ${buy ? 'buy' : 'sell'} ${o.symbol}`;
-      break;
+      return done ? `${past} ${o.symbol} at a set price` : `Limit ${verb} ${o.symbol}`;
     case 'stop':
-      t = `${buy ? 'Buy' : 'Sell'} stop ${o.symbol}`;
-      break;
+      return `${buy ? 'Buy' : 'Short'} stop ${o.symbol}`;
     case 'take_profit':
-      t = `Take profit ${o.symbol}`;
-      break;
+      return `Take profit ${o.symbol}`;
     case 'stop_loss':
-      t = `Stop loss ${o.symbol}`;
-      break;
+      return `Stop loss ${o.symbol}`;
     case 'twap':
-      t = `TWAP ${buy ? 'buy' : 'sell'} ${o.symbol}`;
-      break;
+      return `TWAP ${verb} ${o.symbol}`;
   }
-  return t;
 }
 
 /** Status words for orders that didn't simply fill. */

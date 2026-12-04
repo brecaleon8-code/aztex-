@@ -4,9 +4,9 @@ import type { Side } from '@/types';
 
 /** Sheets and overlays of the phone app. One at a time. */
 export type MobileSheet =
-  /** Buy or sell in a few taps: amount pad, review, hold to confirm. No symbol: pick one first. */
-  | { kind: 'trade'; side: 'buy' | 'sell'; symbol?: string }
-  /** The centre tab button: buy, sell, deposit, withdraw. */
+  /** Buy, sell or short in a few taps: amount pad, review, hold to confirm. No symbol: pick one first. */
+  | { kind: 'trade'; side: 'buy' | 'sell' | 'short'; symbol?: string }
+  /** The centre tab button: buy, sell, short, deposit, withdraw. */
   | { kind: 'actions' }
   /** Price alert for a coin. */
   | { kind: 'alert'; symbol: string }

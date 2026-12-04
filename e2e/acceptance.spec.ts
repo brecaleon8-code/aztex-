@@ -1762,8 +1762,10 @@ test.describe('Phone app', () => {
     await expect(page.getByTestId('m-tab-home')).toHaveCount(0); // full screen: no tab bar
     await expect(page.getByTestId('m-asset-page')).toContainText('Chainlink');
     await expect(page.getByTestId('m-stats')).toContainText('Market cap');
-    await expect(page.getByTestId('m-asset-buy')).toHaveText('Buy Chainlink');
+    await expect(page.getByTestId('m-asset-buy')).toHaveText('Buy');
+    // Nothing to sell yet, so the other button shorts.
     await expect(page.getByTestId('m-asset-sell')).toHaveCount(0);
+    await expect(page.getByTestId('m-asset-short')).toHaveText('Short');
     // Ranges redraw the line; dragging across it reads off a point.
     await page.getByTestId('m-range-1W').tap();
     await expect(page.getByTestId('m-range-1W')).toHaveAttribute('aria-selected', 'true');
@@ -1879,6 +1881,74 @@ test.describe('Phone app', () => {
     await expect(page.getByTestId('m-open-order')).toHaveCount(0);
     await expect(page.getByTestId('m-deal').first()).toContainText('Cancelled');
     await expect(page.getByTestId('m-deal').filter({ hasText: 'Sold BTC' })).toHaveCount(1);
+  });
+
+  test('short: gains if the price falls, auto-close on by default, closes from its sheet', async ({ page }) => {
+    await freshPhone(page);
+    // Nothing to sell: the sell picker offers a short instead.
+    await page.getByTestId('m-qa-sell').tap();
+    const flow = page.getByTestId('m-trade-flow');
+    await flow.getByTestId('m-short-instead').tap();
+    await expect(flow).toHaveAttribute('data-mode', 'short');
+    await expect(flow).toContainText('you gain if a coin’s price falls');
+    await flow.getByTestId('m-flow-close').tap();
+
+    await page.goto('/asset/ETH');
+    await page.getByTestId('m-asset-short').tap();
+    await expect(flow.locator('h2')).toHaveText('Short Ethereum');
+    await flow.getByTestId('m-preset-100').tap();
+    await expect(flow.getByTestId('m-flow-options')).toContainText('auto-close on');
+    await flow.getByTestId('m-review').tap();
+    await expect(flow.getByTestId('m-review-sheet')).toContainText('Set aside from cash');
+    await expect(flow.getByTestId('m-short-risk')).toContainText('You gain if ETH falls and lose if it rises');
+    await hold(page);
+    await expect(flow.getByTestId('m-trade-done')).toContainText('Shorted');
+    await flow.getByTestId('m-done').tap();
+
+    await expect(page.getByTestId('m-holding')).toContainText('Short');
+    await expect(page.getByTestId('m-position')).toContainText('Shorted');
+    await expect(page.getByTestId('m-position')).toContainText('Auto-close: stop');
+    await page.getByTestId('m-position').tap();
+    await page.getByTestId('m-position-sheet').getByTestId('m-close-position').tap();
+    await expect(page.getByTestId('m-position')).toHaveCount(0);
+
+    await page.goto('/activity');
+    await expect(page.getByTestId('m-deal').filter({ hasText: 'Shorted ETH' })).toHaveCount(1);
+    await expect(page.getByTestId('m-deal').first()).toContainText('Closed ETH');
+    // The centre button has it too.
+    await page.getByTestId('m-tab-trade').tap();
+    await expect(page.getByTestId('m-act-short')).toContainText('Gain if it falls');
+  });
+
+  test('back buttons step back: coin page → Pro chart → back → back leaves, even after switching coin', async ({ page }) => {
+    await freshPhone(page, '/markets');
+    await page.getByTestId('m-filter-all').tap();
+    await page.getByTestId('m-market-BTC').tap();
+    await page.getByTestId('m-pro-chart').tap();
+    await expect(page).toHaveURL(/\/terminal$/);
+    await page.getByTestId('m-back').tap();
+    await expect(page).toHaveURL(/\/asset\/BTC$/);
+    await page.getByTestId('m-back').tap();
+    await expect(page).toHaveURL(/\/markets$/);
+
+    // Switch coin inside the Pro chart: back lands on the new coin, then the old one, then out.
+    await page.getByTestId('m-market-BTC').tap();
+    await page.getByTestId('m-pro-chart').tap();
+    await page.getByTestId('m-symbol').tap();
+    await page.getByTestId('m-pick-SOL').tap();
+    await page.getByTestId('m-back').tap();
+    await expect(page).toHaveURL(/\/asset\/SOL$/);
+    await page.getByTestId('m-back').tap();
+    await expect(page).toHaveURL(/\/asset\/BTC$/);
+    await page.getByTestId('m-back').tap();
+    await expect(page).toHaveURL(/\/markets$/);
+
+    // Opened straight from a link, the Pro chart's back goes to the coin, and the coin's to Markets.
+    await page.goto('/terminal');
+    await page.getByTestId('m-back').tap();
+    await expect(page).toHaveURL(/\/asset\/[A-Z]+$/);
+    await page.getByTestId('m-back').tap();
+    await expect(page).toHaveURL(/\/markets$/);
   });
 
   test('price alerts from the coin page land under Activity', async ({ page }) => {

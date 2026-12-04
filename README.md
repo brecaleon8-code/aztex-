@@ -202,10 +202,10 @@ On a phone-sized screen (≤ 760 px wide, or a landscape phone), Aztex becomes a
 
 It borrows what works in consumer finance apps (a big balance with a line you can drag through, an amount pad, swipeable cards) and keeps its own look: calm graphite or paper, one green for actions, and the logo's **pixel X** as the signature. That X is the centre Trade button, the hold-to-confirm fill steps across in pixel blocks, and it assembles cell by cell when an order goes through.
 
-- **Tabs:** Home · Markets · **Trade** (centre button) · Activity · You.
+- **Tabs:** Home · Markets · **Trade** (centre button: Buy, Sell, Short, Deposit, Withdraw) · Activity · You.
 - **Home:**
   - The portfolio value. Its 24h line shows the account's value through the day; a position only moves it from when it was opened (`valueSeries` in `mobile/pocket.ts`, unit-tested). Drag along the line to read any point.
-  - Buy, Sell, Deposit and Withdraw.
+  - Buy, Sell, Short and Deposit.
   - Your assets with an allocation bar.
   - **What's moving:** swipeable cards for the day's biggest mover, big exchange flows on-chain and important headlines, your coins first (`mobile/signals.ts`).
   - Your watchlist.
@@ -216,15 +216,15 @@ It borrows what works in consumer finance apps (a big balance with a line you ca
   - What you hold (value, return, today's move, each position with its stop and target).
   - Key numbers, the coin's latest big on-chain moves, headlines and a short "About".
   - Star to add it to the watchlist; bell for price alerts (±5/10% or any price).
-  - Sell / Buy stay at the bottom; the candle icon opens the **Pro chart**.
-- **Buying and selling** (`mobile/sheets/TradeFlow.tsx`):
-  - Pick a coin (sell lists only what you hold).
+  - Sell / Buy stay at the bottom (Short / Buy when you don't hold the coin); the candle icon opens the **Pro chart**. Its back button steps back to the coin page (or puts the new coin's page in its place if you switched coin), so back buttons never loop.
+- **Buying, selling and shorting** (`mobile/sheets/TradeFlow.tsx`):
+  - Pick a coin (sell lists only what you hold; with nothing to sell it offers a short instead).
   - Type an amount on the big pad in dollars or coins (⇅ switches), or use $50 / $100 / $500 / Max (25% / 50% / All when selling). It stops you at your cash, at what you hold and at $1 minimum.
-  - **Options:** market price or a set price, and for buys an automatic stop loss and take profit.
-  - **Review** shows price, amount, fee and the total, then **hold to confirm**. Letting go early does nothing.
-  - The done screen says what happened in plain words: bought, sold, part filled, or waiting at your price.
-  - Sells close trading positions first, then sell wallet coins at the bid (`mobile/pocketTrade.ts`, unit-tested).
-- **Activity:** open orders with Cancel, then every trade by day in plain words ("Bought ETH", "Limit buy SOL · Cancelled") with realized P/L on closes. The Alerts tab lists price alerts and on-chain alerts.
+  - **Options:** market price or a set price, and for buys and shorts an automatic stop loss and take profit (on by default for shorts).
+  - **Review** shows price, amount, fee and the total (for a short, the cash set aside and a plain risk note: you gain if it falls, lose if it rises, and a rise has no ceiling), then **hold to confirm**. Letting go early does nothing.
+  - The done screen says what happened in plain words: bought, sold, shorted, part filled, or waiting at your price.
+  - Sells close trading positions first, then sell wallet coins at the bid. A short opens a position that gains as the price falls; close it from its row on the coin page (`mobile/pocketTrade.ts`, unit-tested).
+- **Activity:** open orders with Cancel, then every trade by day in plain words ("Bought ETH", "Shorted BTC", "Limit buy SOL · Cancelled") with realized P/L on closes. The Alerts tab lists price alerts and on-chain alerts.
 - **You:** profile and fee tier, cash and invested, Deposit / Withdraw, Discovery, News, Community, OTC desk, Account and Studio (full screen with a back button), and settings: theme, prices (simulated or live), Pro chart colours and **Add to home screen**.
 - **Pro chart** (`/terminal` on a phone), for traders who want it:
   - Candles, timeframe chips and indicator chips.

@@ -111,11 +111,14 @@ function TabBar() {
 /** Screen header: title (and subtitle) with optional back button and actions. */
 export function MHeader({ title, sub, back, left, right }: { title: ReactNode; sub?: ReactNode; back?: boolean | string; left?: ReactNode; right?: ReactNode }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Step back to wherever the page was opened from; a page opened directly goes to `back` instead.
+  const goBack = () => (location.key !== 'default' || typeof back !== 'string' ? navigate(-1) : navigate(back, { replace: true }));
   return (
     <header className="m-header">
       <div className="m-header-side">
         {back ? (
-          <button className="m-icon-btn" onClick={() => (typeof back === 'string' ? navigate(back) : navigate(-1))} aria-label="Back" data-testid="m-back">
+          <button className="m-icon-btn" onClick={goBack} aria-label="Back" data-testid="m-back">
             <ChevronLeft size={22} />
           </button>
         ) : (

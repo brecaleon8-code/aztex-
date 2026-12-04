@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowDownUp, ChevronLeft, ChevronRight, Delete, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useMarketStore } from '@/stores/useMarketStore';
 import { usePositionStore } from '@/stores/usePositionStore';
@@ -13,13 +13,20 @@ import { suggestedLevels } from '@/lib/trading/pnl';
 import { fmtQty } from '@/lib/format';
 import { Segmented } from '@/components/ui/Segmented';
 import { KEYPAD, coinDecimals, money, pressKey, priceUsd, sellableQty, toKeypad, type KeypadKey } from '../pocket';
-import { pocketBuy, pocketSell, type PocketResult } from '../pocketTrade';
+import { pocketBuy, pocketSell, pocketShort, type PocketResult } from '../pocketTrade';
 import { MarketRow } from '../rows';
 import { Change, CoinIcon, HoldButton, PixelMark } from '../ui';
 import { Stepper, decimalsOf } from './Stepper';
 
 type Step = 'pick' | 'amount' | 'options' | 'review' | 'done';
 type Unit = 'usd' | 'coin';
+/** Buy opens a long, sell sells what you hold, short opens a position that gains when the price falls. */
+export type TradeMode = 'buy' | 'sell' | 'short';
+const VERB: Record<TradeMode, { do: string; did: string; does: string }> = {
+  buy: { do: 'Buy', did: 'Bought', does: 'Buys' },
+  sell: { do: 'Sell', did: 'Sold', does: 'Sells' },
+  short: { do: 'Short', did: 'Shorted', does: 'Shorts' },
+};
 
 /** The smallest order the phone takes, in dollars. */
 export const MIN_ORDER_USD = 1;
@@ -34,20 +41,22 @@ function grouped(raw: string): string {
 }
 
 /**
- * Buy or sell in a few taps, like the consumer apps: pick a coin, type an amount on the big pad
- * (in dollars or coins), check the review, then hold to confirm. Set-price orders and an
- * automatic stop loss / take profit sit behind "Options" for those who want them.
+ * Buy, sell or short in a few taps, like the consumer apps: pick a coin, type an amount on the big
+ * pad (in dollars or coins), check the review, then hold to confirm. Set-price orders and an
+ * automatic stop loss / take profit sit behind "Options" (on by default for shorts, whose losses
+ * have no ceiling).
  */
-export function TradeFlow({ side, symbol: symbol0, onClose }: { side: 'buy' | 'sell'; symbol?: string; onClose: () => void }) {
+export function TradeFlow({ side, symbol: symbol0, onClose }: { side: TradeMode; symbol?: string; onClose: () => void }) {
   const navigate = useNavigate();
-  const buy = side === 'buy';
+  const { pathname } = useLocation();
+  const [mode, setMode] = useState<TradeMode>(side);
   const [symbol, setSymbol] = useState<string | undefined>(symbol0);
   const [step, setStep] = useState<Step>(symbol0 ? 'amount' : 'pick');
   const [unit, setUnit] = useState<Unit>('usd');
   const [raw, setRaw] = useState('0');
   const [kind, setKind] = useState<'market' | 'limit'>('market');
   const [limitPx, setLimitPx] = useState<number | null>(null);
-  const [protect, setProtect] = useState(false);
+  const [protect, setProtect] = useState(side === 'short');
   const [sl, setSl] = useState<number | null>(null);
   const [tp, setTp] = useState<number | null>(null);
   const [result, setResult] = useState<PocketResult | null>(null);
@@ -61,24 +70,29 @@ export function TradeFlow({ side, symbol: symbol0, onClose }: { side: 'buy' | 's
   }, [onClose]);
 
   return (
-    <div className={`m-flow ${buy ? 'buy' : 'sell'}`} role="dialog" aria-modal="true" aria-label={buy ? 'Buy' : 'Sell'} data-testid="m-trade-flow" data-step={step}>
+    <div className={`m-flow ${mode}`} role="dialog" aria-modal="true" aria-label={VERB[mode].do} data-testid="m-trade-flow" data-step={step} data-mode={mode}>
       {step === 'pick' || !symbol ? (
         <Pick
-          buy={buy}
+          mode={mode}
           onClose={onClose}
           onPick={(s) => {
             setSymbol(s);
             setStep('amount');
           }}
+          onShortInstead={() => {
+            setMode('short');
+            setProtect(true);
+          }}
         />
       ) : (
         <Ticket
-          {...{ buy, symbol, step, setStep, unit, setUnit, raw, setRaw, kind, setKind, limitPx, setLimitPx, protect, setProtect, sl, setSl, tp, setTp, result, setResult }}
+          {...{ mode, symbol, step, setStep, unit, setUnit, raw, setRaw, kind, setKind, limitPx, setLimitPx, protect, setProtect, sl, setSl, tp, setTp, result, setResult }}
           onClose={onClose}
           onBack={() => (symbol0 ? onClose() : setStep('pick'))}
           onView={() => {
             onClose();
-            navigate(`/asset/${symbol}`);
+            // Already on the coin's page: closing is enough (a second copy would trap the back button).
+            if (pathname !== `/asset/${symbol}`) navigate(`/asset/${symbol}`);
           }}
         />
       )}
@@ -86,8 +100,9 @@ export function TradeFlow({ side, symbol: symbol0, onClose }: { side: 'buy' | 's
   );
 }
 
-/** Which coin: everything to buy, or what you hold to sell. */
-function Pick({ buy, onPick, onClose }: { buy: boolean; onPick: (s: string) => void; onClose: () => void }) {
+/** Which coin: everything to buy or short, or what you hold to sell. */
+function Pick({ mode, onPick, onClose, onShortInstead }: { mode: TradeMode; onPick: (s: string) => void; onClose: () => void; onShortInstead: () => void }) {
+  const buy = mode !== 'sell';
   const [q, setQ] = useState('');
   const positions = usePositionStore((s) => s.positions);
   const holdings = useWalletStore((s) => s.holdings);
@@ -102,27 +117,38 @@ function Pick({ buy, onPick, onClose }: { buy: boolean; onPick: (s: string) => v
         <button className="m-icon-btn" onClick={onClose} aria-label="Close" data-testid="m-flow-close">
           <X size={22} />
         </button>
-        <h2>{buy ? 'Buy' : 'Sell'}</h2>
+        <h2>{VERB[mode].do}</h2>
         <span className="m-icon-btn" aria-hidden />
       </header>
       <div className="m-flow-body scroll">
+        {mode === 'short' && <p className="m-flow-explain">Shorting means you gain if a coin’s price falls, and lose if it rises.</p>}
         <label className="m-searchbar">
           <Search size={17} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={buy ? 'What do you want to buy?' : 'What do you want to sell?'} aria-label="Search coins" data-testid="m-pick-search" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`What do you want to ${mode}?`} aria-label="Search coins" data-testid="m-pick-search" />
         </label>
         <ul className="m-coinlist">
           {list.map((s) => (
             <MarketRow key={s} symbol={s} onPick={onPick} testId={`m-pick-${s}`} />
           ))}
         </ul>
-        {list.length === 0 && <p className="m-empty">{buy ? 'No coins match.' : 'You don’t hold any crypto yet. Buy some first and it will show up here.'}</p>}
+        {list.length === 0 &&
+          (buy || q ? (
+            <p className="m-empty">No coins match.</p>
+          ) : (
+            <div className="m-empty">
+              <p>You don’t hold any crypto to sell yet.</p>
+              <button className="m-pill-btn ghost" onClick={onShortInstead} data-testid="m-short-instead">
+                Short a coin instead
+              </button>
+            </div>
+          ))}
       </div>
     </>
   );
 }
 
 interface TicketProps {
-  buy: boolean;
+  mode: TradeMode;
   symbol: string;
   step: Step;
   setStep: (s: Step) => void;
@@ -148,7 +174,11 @@ interface TicketProps {
 }
 
 function Ticket(t: TicketProps) {
-  const { buy, symbol, step, setStep, unit, raw, setRaw, kind } = t;
+  const { mode, symbol, step, setStep, unit, raw, setRaw, kind } = t;
+  const buy = mode === 'buy';
+  const short = mode === 'short';
+  // Buying and shorting both open a position paid for from cash; selling closes what you hold.
+  const opens = mode !== 'sell';
   const a = useMarketStore((s) => s.assets[symbol]);
   const balance = useWalletStore((s) => s.balance);
   const holdings = useWalletStore((s) => s.holdings);
@@ -168,11 +198,11 @@ function Ticket(t: TicketProps) {
   const fee = feeFor(usd, tier, kind === 'limit' ? 'maker' : 'taker');
   const rate = feeFor(1, tier, 'taker');
   const sellable = kind === 'limit' ? have.position : have.total;
-  const maxUsd = buy ? (balance * MAX_BUFFER) / (1 + rate) : sellable * px;
+  const maxUsd = opens ? (balance * MAX_BUFFER) / (1 + rate) : sellable * px;
   // Dollar amounts are rounded to the cent, so "all" in dollars falls a hair short of every coin:
   // within 0.1% of everything you hold counts as all of it, leaving no dust behind.
-  const tradeQty = !buy && qty >= sellable * 0.999 ? sellable : qty;
-  const lv = suggestedLevels('Long', px);
+  const tradeQty = mode === 'sell' && qty >= sellable * 0.999 ? sellable : qty;
+  const lv = suggestedLevels(short ? 'Short' : 'Long', px);
   const slV = t.sl ?? Math.round(lv.sl / tick) * tick;
   const tpV = t.tp ?? Math.round(lv.tp / tick) * tick;
 
@@ -181,9 +211,9 @@ function Ticket(t: TicketProps) {
       ? null
       : usd < MIN_ORDER_USD
         ? `The smallest order is ${money(MIN_ORDER_USD)}`
-        : buy && usd + fee > balance
+        : opens && usd + fee > balance
           ? `That’s more than your ${money(balance)} cash`
-          : !buy && qty > sellable * (1 + 1e-9)
+          : mode === 'sell' && qty > sellable * (1 + 1e-9)
             ? kind === 'limit' && have.wallet > 0
               ? `Set-price sells cover trading positions only (${fmtQty(have.position)} ${symbol})`
               : `You have ${fmtQty(sellable)} ${symbol}`
@@ -205,7 +235,9 @@ function Ticket(t: TicketProps) {
   const confirm = () => {
     // The done screen says what happened, so the engine's own notices for this trade are dropped.
     const before = new Set(useToastStore.getState().toasts.map((x) => x.id));
-    const r = buy ? pocketBuy(symbol, qty, kind === 'limit' ? px : null, t.protect ? { sl: slV, tp: tpV } : null) : pocketSell(symbol, tradeQty, kind === 'limit' ? px : null);
+    const limit = kind === 'limit' ? px : null;
+    const levels = t.protect ? { sl: slV, tp: tpV } : null;
+    const r = buy ? pocketBuy(symbol, qty, limit, levels) : short ? pocketShort(symbol, qty, limit, levels) : pocketSell(symbol, tradeQty, limit);
     t.setResult(r);
     if (r.ok) {
       const toasts = useToastStore.getState();
@@ -214,10 +246,12 @@ function Ticket(t: TicketProps) {
     }
   };
 
-  const verb = buy ? 'Buy' : 'Sell';
+  const verb = VERB[mode].do;
   const title = `${verb} ${a.name}`;
+  const pct = (v: number) => `${v >= px ? '+' : '−'}${Math.abs(((v - px) / px) * 100).toFixed(1)}%`;
+  const auto = short ? 'auto-close' : 'auto-sell';
 
-  if (step === 'done' && t.result?.ok) return <Done buy={buy} symbol={symbol} qty={tradeQty} px={px} result={t.result} onClose={t.onClose} onView={t.onView} />;
+  if (step === 'done' && t.result?.ok) return <Done mode={mode} symbol={symbol} qty={tradeQty} px={px} result={t.result} onClose={t.onClose} onView={t.onView} />;
 
   return (
     <>
@@ -262,10 +296,10 @@ function Ticket(t: TicketProps) {
               </button>
             </div>
             <p className={`m-flow-note ${problem ? 'warn' : ''}`} role={problem ? 'alert' : undefined} data-testid="m-flow-note">
-              {problem ?? (buy ? `${money(balance)} cash available` : `You have ${fmtQty(have.total)} ${symbol} · ${money(have.total * a.bid)}`)}
+              {problem ?? (opens ? `${money(balance)} cash available` : `You have ${fmtQty(have.total)} ${symbol} · ${money(have.total * a.bid)}`)}
             </p>
             <div className="m-presets">
-              {buy
+              {opens
                 ? [50, 100, 500].map((v) => (
                     <button key={v} onClick={() => setUsd(v)} disabled={v > maxUsd} data-testid={`m-preset-${v}`}>
                       ${v}
@@ -276,15 +310,15 @@ function Ticket(t: TicketProps) {
                       {f * 100}%
                     </button>
                   ))}
-              <button onClick={() => (buy ? setUsd(maxUsd) : setCoins(sellable))} disabled={!(maxUsd > MIN_ORDER_USD)} data-testid="m-preset-max">
-                {buy ? 'Max' : 'All'}
+              <button onClick={() => (opens ? setUsd(maxUsd) : setCoins(sellable))} disabled={!(maxUsd > MIN_ORDER_USD)} data-testid="m-preset-max">
+                {opens ? 'Max' : 'All'}
               </button>
             </div>
             <button className="m-flow-opts" onClick={() => setStep('options')} data-testid="m-flow-options">
               <SlidersHorizontal size={16} />
               <span>
                 {kind === 'limit' ? `At ${priceUsd(px)}` : 'Market price'}
-                {buy && <span className="dim"> · {t.protect ? 'auto-sell on' : 'no auto-sell'}</span>}
+                {opens && <span className="dim"> · {t.protect ? `${auto} on` : `no ${auto}`}</span>}
               </span>
               <ChevronRight size={16} className="dim" />
             </button>
@@ -318,34 +352,34 @@ function Ticket(t: TicketProps) {
               ariaLabel="Price"
               options={[
                 { value: 'market', label: 'Market price' },
-                { value: 'limit', label: 'Set a price', disabled: !buy && have.position <= 0 },
+                { value: 'limit', label: 'Set a price', disabled: mode === 'sell' && have.position <= 0 },
               ]}
             />
             {kind === 'limit' ? (
               <>
                 <Stepper label={`${verb} price`} value={px} step={tick * 10} onChange={t.setLimitPx} decimals={decimalsOf(tick)} testId="m-limit-price" />
                 <p className="m-hint">
-                  {buy ? `Buys only at ${priceUsd(px)} or lower.` : `Sells only at ${priceUsd(px)} or higher.`} It waits in Activity until the price gets there, and you can cancel it any time.
+                  {buy ? `Buys only at ${priceUsd(px)} or lower.` : `${VERB[mode].does} only at ${priceUsd(px)} or higher.`} It waits in Activity until the price gets there, and you can cancel it any time.
                 </p>
               </>
             ) : (
-              <p className="m-hint">{buy ? 'Buys straight away at the best price on offer.' : 'Sells straight away at the best price on offer.'}</p>
+              <p className="m-hint">{VERB[mode].does} straight away at the best price on offer.</p>
             )}
-            {!buy && have.position <= 0 && <p className="m-hint">Coins in your wallet sell at the market price.</p>}
-            {buy && (
+            {mode === 'sell' && have.position <= 0 && <p className="m-hint">Coins in your wallet sell at the market price.</p>}
+            {opens && (
               <>
-                <h3>Auto-sell</h3>
+                <h3>{short ? 'Auto-close' : 'Auto-sell'}</h3>
                 <label className="m-switch-row">
                   <span>
                     <b>Stop loss and take profit</b>
-                    <span className="dim">Sell automatically if the price falls to your stop or rises to your target.</span>
+                    <span className="dim">{short ? 'Close automatically if the price rises to your stop or falls to your target.' : 'Sell automatically if the price falls to your stop or rises to your target.'}</span>
                   </span>
                   <input type="checkbox" role="switch" checked={t.protect} onChange={(e) => t.setProtect(e.target.checked)} data-testid="m-protect" />
                 </label>
                 {t.protect && (
                   <div className="m-field two">
-                    <Stepper label={`Stop · ${(((slV - px) / px) * 100).toFixed(1)}%`} value={slV} step={tick * 10} onChange={t.setSl} decimals={decimalsOf(tick)} testId="m-sl" />
-                    <Stepper label={`Target · +${(((tpV - px) / px) * 100).toFixed(1)}%`} value={tpV} step={tick * 10} onChange={t.setTp} decimals={decimalsOf(tick)} testId="m-tp" />
+                    <Stepper label={`Stop · ${pct(slV)}`} value={slV} step={tick * 10} onChange={t.setSl} decimals={decimalsOf(tick)} testId="m-sl" />
+                    <Stepper label={`Target · ${pct(tpV)}`} value={tpV} step={tick * 10} onChange={t.setTp} decimals={decimalsOf(tick)} testId="m-tp" />
                   </div>
                 )}
               </>
@@ -379,21 +413,26 @@ function Ticket(t: TicketProps) {
                 <dt>Fee</dt>
                 <dd className="num">{money(fee)}</dd>
               </div>
-              {buy && t.protect && (
+              {opens && t.protect && (
                 <div>
-                  <dt>Auto-sell</dt>
+                  <dt>{short ? 'Auto-close' : 'Auto-sell'}</dt>
                   <dd className="num">
                     stop {priceUsd(slV)} · target {priceUsd(tpV)}
                   </dd>
                 </div>
               )}
               <div className="total">
-                <dt>{buy ? 'You pay' : 'You get'}</dt>
+                <dt>{buy ? 'You pay' : short ? 'Set aside from cash' : 'You get'}</dt>
                 <dd className="num" data-testid="m-review-total">
-                  {money(buy ? usd + fee : usd - fee)}
+                  {money(opens ? usd + fee : usd - fee)}
                 </dd>
               </div>
             </dl>
+            {short && (
+              <p className="m-risk" data-testid="m-short-risk">
+                You gain if {symbol} falls and lose if it rises. A rise has no ceiling, so {t.protect ? `your stop at ${priceUsd(slV)} closes it if the price gets there.` : 'think about a stop loss to cap what you can lose.'}
+              </p>
+            )}
             <p className="m-fine">{kind === 'market' ? 'Market orders fill at the best price available, which can move a little before yours lands.' : 'Set-price orders fill only at your price or better, and may not fill at all.'}</p>
             {t.result && !t.result.ok && (
               <p className="m-flow-note warn" role="alert" data-testid="m-trade-error">
@@ -402,7 +441,7 @@ function Ticket(t: TicketProps) {
             )}
           </div>
           <footer className="m-flow-foot">
-            <HoldButton label={`Hold to ${buy ? 'buy' : 'sell'}`} onConfirm={confirm} testId="m-hold-confirm" />
+            <HoldButton label={`Hold to ${mode}`} onConfirm={confirm} testId="m-hold-confirm" />
           </footer>
         </>
       )}
@@ -411,9 +450,9 @@ function Ticket(t: TicketProps) {
 }
 
 /** The pixel X lands, then the plain-English result. */
-function Done({ buy, symbol, qty, px, result, onClose, onView }: { buy: boolean; symbol: string; qty: number; px: number; result: Extract<PocketResult, { ok: true }>; onClose: () => void; onView: () => void }) {
+function Done({ mode, symbol, qty, px, result, onClose, onView }: { mode: TradeMode; symbol: string; qty: number; px: number; result: Extract<PocketResult, { ok: true }>; onClose: () => void; onView: () => void }) {
   const filledAll = !result.pending;
-  const heading = filledAll ? (buy ? 'Bought' : 'Sold') : result.filled > 0 ? 'Partly filled' : 'Order placed';
+  const heading = filledAll ? VERB[mode].did : result.filled > 0 ? 'Partly filled' : 'Order placed';
   return (
     <div className="m-done" data-testid="m-trade-done">
       <div className="m-done-main">
@@ -426,7 +465,7 @@ function Done({ buy, symbol, qty, px, result, onClose, onView }: { buy: boolean;
           </p>
         ) : (
           <p>
-            {buy ? 'Buys' : 'Sells'} {fmtQty(qty - result.filled)} {symbol} when the price reaches {priceUsd(px)}. You’ll find it in Activity.
+            {VERB[mode].does} {fmtQty(qty - result.filled)} {symbol} when the price reaches {priceUsd(px)}. You’ll find it in Activity.
           </p>
         )}
       </div>

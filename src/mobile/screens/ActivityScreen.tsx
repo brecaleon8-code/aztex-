@@ -64,8 +64,8 @@ function Trades() {
   }, [done, now]);
 
   const open = [
-    ...working.map((o) => ({ id: o.id, symbol: o.symbol, title: `Limit ${o.side === 'Long' ? 'buy' : 'sell'} ${o.symbol}`, sub: `${fmtQty(o.size)} ${o.symbol} at ${priceUsd(o.limitPrice)}`, cancel: () => cancelWorkingOrder(o.id) })),
-    ...stops.map((o) => ({ id: o.id, symbol: o.symbol, title: `${o.side === 'Long' ? 'Buy' : 'Sell'} stop ${o.symbol}`, sub: `${fmtQty(o.size)} ${o.symbol} when it reaches ${priceUsd(o.triggerPrice)}`, cancel: () => cancelStopOrder(o.id) })),
+    ...working.map((o) => ({ id: o.id, symbol: o.symbol, title: `Limit ${o.side === 'Long' ? (o.reduceOnly ? 'buy back' : 'buy') : o.reduceOnly ? 'sell' : 'short'} ${o.symbol}`, sub: `${fmtQty(o.size)} ${o.symbol} at ${priceUsd(o.limitPrice)}`, cancel: () => cancelWorkingOrder(o.id) })),
+    ...stops.map((o) => ({ id: o.id, symbol: o.symbol, title: `${o.side === 'Long' ? 'Buy' : 'Short'} stop ${o.symbol}`, sub: `${fmtQty(o.size)} ${o.symbol} when it reaches ${priceUsd(o.triggerPrice)}`, cancel: () => cancelStopOrder(o.id) })),
   ];
 
   return (

@@ -39,22 +39,7 @@ export function Change({ pct, abs, pill, testId }: { pct: number; abs?: string; 
   );
 }
 
-/** The Aztex pixel X on its 5 × 5 grid. Animated, its cells land from the corners in. */
-const X_CELLS = new Map<number, number>([
-  [0, 0], [4, 0], [20, 0], [24, 0],
-  [6, 1], [8, 1], [16, 1], [18, 1],
-  [12, 2],
-]);
-export function PixelMark({ size = 72, animate = false, testId }: { size?: number; animate?: boolean; testId?: string }) {
-  return (
-    <span className={`m-pixel ${animate ? 'animate' : ''}`} style={{ '--s': `${size}px` } as CSSProperties} aria-hidden data-testid={testId}>
-      {Array.from({ length: 25 }, (_, i) => {
-        const ring = X_CELLS.get(i);
-        return <i key={i} className={ring == null ? '' : ring === 2 ? 'on centre' : 'on'} style={ring == null ? undefined : ({ '--d': `${ring * 110}ms` } as CSSProperties)} />;
-      })}
-    </span>
-  );
-}
+export { PixelMark } from '@/components/ui/PixelMark';
 
 /**
  * Press and hold to confirm. The fill steps across in pixel blocks; letting go early cancels.

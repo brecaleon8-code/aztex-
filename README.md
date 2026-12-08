@@ -54,113 +54,32 @@ Market and marketable orders, closes, flattens and TWAP slices pay taker; restin
 - **⚠ Addresses are simulated** (derived, not keys) and labelled as such in the UI. Production replaces `depositAddress()` with the custody provider's per-account address API.
 
 **Studio** (`modules/studio`, shipped as its own app — see *Aztex Studio* below).
-- **Indicator library:** save named formulas with a live preview, then add them to the chart (they also appear under "My indicators" in the chart's indicator menu).
-- **Strategy builder:** entry and exit rules, direction, TP/SL %, and starter templates.
-- **Backtests:** run instantly on the selected symbol and timeframe and report net return vs buy & hold, win rate, profit factor, max drawdown, exposure, an equity curve and a trade list.
+- **Indicators:** a formula or a JavaScript script, with a live preview, then add them to the chart (they also appear under "My indicators" in the chart's indicator menu).
+- **Strategies:** entry and exit rules, direction, TP/SL %, and examples to start from.
+- **Backtests:** run instantly on the chosen symbol and timeframe and report net return vs buy & hold, win rate, profit factor, max drawdown, time in market, an equity curve and a trade list.
 - **Show on chart:** plots entry and exit markers on the Terminal chart.
-- **Execution model (no look-ahead):** signals fill at the next bar's open; the stop is checked before the target within a bar; fees are charged on both sides.
-- **Formula language** additions: comparisons, `and`/`or`/`not`, and `rsi`, `highest`, `lowest`, `prev`, `cross_over`, `cross_under`, `abs`, `min`, `max`.
-
-## Drawing board (the terminal's first tab)
-
-The terminal opens on **My board**: a plain canvas where you build your own terminal. Windows sit exactly where you put them and stay there.
-
-- **Add windows** by **right-clicking the board**: a menu of every window, grouped, adds the one you pick right where you clicked (its top-left corner there, kept on the board); on an empty board it also offers the Monitoring and Trading layouts. Or use the **Library** (button in the tab strip): drag a window onto the board and drop it where you want it, or click it to drop it in the first free spot. An empty board offers the usual starters (Chart, Monitor, Order ticket, Scanner, News). Right-clicking inside a window keeps that window's own menu (the chart's quick actions, for one).
-- **Move** a window by its header; **resize** it from any edge or corner. Windows snap to an 8px grid and line up with their neighbours (aligned, or side by side with an 8px gap), with accent guide lines while you drag; the dot grid only shows while something is moving. Hold **Alt** to place freely. Arrow keys nudge a window whose header has focus (Shift: further).
-- **Overlap freely:** clicking a window brings it to the front. **Maximize** (button or double-click the header) fills the board; Esc restores. Close with ×.
-- **The board is the screen:** it never scrolls. Windows stop at its edges when moved, resized, nudged or dropped, and new windows are sized to fit.
-- **Stays put:** positions, sizes and stacking are saved with the tab (and in saved layouts), across reloads. On a smaller screen (or a narrower browser) a board laid out on a bigger one is shown scaled down evenly, keeping its shape; the saved layout is untouched, so it is back at full size on the big screen. Moving a window while it is scaled keeps the layout as you see it.
-- Windows on a board work exactly as docked ones: link groups, symbols, the focused chart, settings.
-- **Ready-made layouts** (Monitoring, Trading, Research, Execution) are still there as tiled tabs. **Layout › Turn into a board** keeps a tiled tab's arrangement and makes it free-form; a board can be saved and reopened like any layout.
-- Tabs saved by an earlier version are kept; a blank "My board" is added in front once.
-
-Code: `src/workspace/BoardHost.tsx` (board, windows, library), `boardGeometry.ts` (snapping, resizing, keeping windows on the board, fitting a layout to a smaller screen, free-spot placement, tiled → board; unit-tested), board actions in `useWorkspaceStore.ts`.
-
-## Docked workspace
-
-Terminal, Community and OTC are multi-window workspaces in the style of a professional market-data desktop. Only the layout patterns are borrowed; the Aztex identity, colours and wording stay.
-
-**Shell, the same on every route**
-
-- **Top bar (40px):** logo mark; **one search field** for symbols, windows, pages, workspace tabs and layouts, chart settings, actions and commands. `/` or **Ctrl/⌘ K** jumps into it (Ctrl K again leaves it); before you type it suggests pages, your tabs and common actions; results are grouped under the field, best match first; type `buy 0.1 btc` and press Enter to run it (the result shows as a toast). There is no separate palette. In the middle, the **fee tracker** (below). Then the **notification bell**; the wallet with Deposit and Withdraw in its menu; the profile menu, which holds theme and layout density. (The fee tier is on the Account page; the time is in the status row.)
-- **App rail (48px):** icons only, with tooltips; the active app gets an accent edge. Studio, Appearance and Account sit at the bottom.
-- **Workspace tabs (32px):** rename (double-click), reorder (drag), close; **+** opens a template or a saved layout; **Window** adds any window; **Layout** saves, saves as, renames, deletes or resets the current layout (a dot marks unsaved changes). Ctrl+1…9 switch tabs.
-- **Fee tracker** (top bar, centre): what it costs to move coins right now — Ethereum (gwei), Bitcoin (sat/vB) and Solana ($ per transaction) — with a **busy** or **spike** flag when a network is congested against its recent median, and what you **paid in trading fees today**. Click it for every network (Ethereum, Bitcoin, Solana, Arbitrum, Base, Polygon, BNB Chain, Tron): the fee rate, the dollar cost of an ordinary transaction (a plain transfer; a typical 140 vB Bitcoin payment; a USDT transfer on Tron; execution only on layer 2s), the change against the recent median, a 5-minute trend line and a one-click **spike alert** (it rings the bell). Below that, your fee tier with maker / taker rates and what you paid in the last 24 hours, 7 days and all time, plus rebates, with a link to Account › Fees. Network fees are the same simulated series as Discovery's fee monitor; trading fees come from your fills. On narrow screens the strip sheds Solana, then your fees. Code: `src/app/shell/FeeTracker.tsx`, `src/lib/onchain/feeTracker.ts` (unit-tested).
-- **Status row (24px)** along the bottom: feed, latency, order mode, clock and session. There is no separate command bar; commands run from the top search field.
-
-**Windows**
-
-- **Tiling** with 4px splitters that light up on hover; neighbours resize live and charts re-measure as you drag. Minimum window size is 220 × 140.
-- **Docking:** drag a window by its tab onto an edge of another window to split it, or onto its centre to stack it as a tab; drag a tab out to undock it.
-- **Link groups:** each linkable window (Monitor, Quote, Chart, Order book, Ticket, News, Time & Sales, Order flow), on a board or docked, has a dot on its tab: none, red, blue, green or amber. Windows sharing a colour share a symbol. The Trading template links Monitor, Chart, Order book and Ticket in red.
-- **Maximize** fills the dock (Esc restores). **Pop-out** moves a window into its own browser window, sharing the same state; closing that window docks it back.
-- **Templates:** My board (blank), Monitoring, Trading, Research and Execution for the terminal (plus a 2 × 2 Charts grid), and one per app. The terminal opens on **My board**, with **Monitoring** and **Trading** beside it.
-- **Saved layouts** store the dock tree, sizes, tab stacks, link groups, each window's settings (a chart's type and indicators included, so each tab keeps its own chart look) and the symbol per group. Persistence goes through a `LayoutRepository` (localStorage today). An unreadable store falls back to the starting tabs. Tabs saved by an earlier version are kept, and the Monitoring tab is added in front of them once.
-
-**The Monitoring layout** (the terminal's second tab): a market-monitoring desk.
-
-- **Top left, Monitor › Overview:** the market in collapsible groups (Key markets, Payments, Smart-contract platforms, Infrastructure & scaling), each header showing the group's average 24h move. Columns are Symbol, Name, Last and Chg %, coloured by direction. On a wide window the groups flow into side-by-side blocks, each with its own header row; on a narrow one they stack into a single block.
-- **Bottom left, Quote:** the linked symbol in large type (last, 24h change, 24h volume), then today's open / high / low and previous close, the 52-week high and low with their dates, average volume and annualised volatility over 30 days, WTD / MTD / QTD / YTD and 1W / 1M / 3M / 1Y returns, market cap, supply, dominance and rank. History comes from the active feed's daily candles.
-- **Top right, Chart:** a daily area chart without indicators.
-- **Bottom right, News:** the whole wire first, then a tab filtered to the linked symbol.
-- Every window is in the red group, so clicking any row retargets the quote, chart and filtered news together. The order ticket's draft Entry / TP / SL levels only appear on a chart when the tab has a ticket.
-
-**Window contents**
-
-- **Monitor:** a dense table (Symbol, Last, Chg, Chg %, Bid, Ask, Spread, 24h Vol, sparkline): sortable, column picker, resizable columns, 24px rows, a 300ms flash on change, named lists as tabs, search to add, a row menu to remove.
-- **Chart:** symbol, bid / ask and the OHLC readout on one header line; a 28px toolbar (timeframes, chart type, zoom, profiles, indicators, settings); the drawing rail inside the window. Charts are windows: open as many as you like, each with its own symbol, timeframe, type and indicators. The focused chart drives the terminal's market stream; the others draw their own candle streams.
-- **Order book:** ladder / depth / heatmap, cumulative-depth toggle, tick grouping, and a Time & Sales strip (last 20 prints).
-- **Order ticket:** compact two-column form; Place spans the bottom; the fee estimate uses your maker / taker tier.
-- **Blotter:** Positions, Open orders, Orders, Fills, OTC and execution Quality as tabs of dense sortable tables, with the SL → TP bar, Close, Flatten all, Cancel and Cancel all.
-- **News & events:** a Time / Headline / Source table with a search box, symbol tags (click one to load it into the link group) and a strip of upcoming listings and funding prints; click a headline for its summary. A Calendar view holds the economic and crypto calendar.
-- **Scanner:** the same on-chain scanner as Discovery (below), with its filters and notification settings tucked into the window's toolbar.
-- **Quote** (above), **Comparison, Market share, Currency search, Messages, Forum, OTC desk** are windows too.
-
-**Styling rules:** 1px border, 8px radius, no shadows inside the dock; 28px header in the alternate panel colour; 8px body padding; 12px tabular-figure numbers in tables (11px in the book); green and red only for price movement and P/L; the active window gets an accent frame and a 2px accent top edge; single-line empty states. Light and dark follow the same rules.
-
-**Why flexlayout-react.** Both `dockview` and `flexlayout-react` were tried against the brief's three hardest tests (splitter drag, docking into a stack, save / restore). flexlayout's drag-and-drop uses pointer events, so it works under Playwright; dockview uses native HTML5 drag-and-drop, which Playwright cannot drive reliably. flexlayout also brings maximize, pop-out windows, min sizes and a JSON model that round-trips. It is the only new dependency.
-
-**Honest limits.** One symbol streams at a time (the focused chart's), as before. A linked book, tape or flow window on another symbol shows a one-click **Stream X here** prompt instead of stale data. Chart drawings follow their chart within a session but, as before this rework, are not saved across reloads.
-
-Code: `src/workspace/` (model, templates, repository, link store, dock host, window registry), `src/app/shell/` (top bar, rail, tab strip, status row, search), `src/modules/*/windows`. Unit tests in `src/workspace/workspace.test.ts`; Playwright tests under "Docked workspace" in `e2e/acceptance.spec.ts`, run in both dark and light (`chromium-light` project).
-
-## Chart settings (colours, theme, feed)
-
-Chart appearance no longer has its own page. Open it from right-click › **Settings…**, the chart's ⚙ button, **F8** (MT5's chart-properties key) or **Ctrl+,** (TradingView's). The menu has:
-
-- chart type
-- a style section for that chart type:
-
-  | Chart type | Style options |
-  | --- | --- |
-  | Candles | Up / down candle |
-  | Heikin-Ashi | Rising / falling candle |
-  | OHLC bars | Up / down bar |
-  | Line | Line colour (follows the theme until you pick one), line width, rising / falling volume |
-  | Area | Line colour, line width, fill (none / light / medium / strong), rising / falling volume |
-  | Renko | Up / down brick, box size (automatic ATR or fixed) |
-  | Footprint | Buyers / sellers ahead |
-
-  The up / down pair also colours volume bars. One-click palettes: Aztex, Classic, Colour-blind and Mono. **Reset** puts back that chart type's standard look.
-- **Trades & P/L:** take-profit & gains and stop-loss & losses colours (TP/SL lines, P/L, footprint imbalances)
-- volume and order-book profiles
-- theme
-- the market-data feed
-- clear drawings
-- a shortcut to Studio
-
-Changes apply live. `/appearance` redirects to the Terminal.
 
 ## Aztex Studio (separate app)
 
 Studio is its own app, like MetaEditor next to MT5:
 
 - **Separate app.** It has its own HTML entry (`studio.html`, built as a second Vite input), its own bundle and window, and a web-app manifest (`public/studio.webmanifest`, icons in `public/brand/studio-*.png`).
-- **Install.** Chrome and Edge can install it as a desktop app with its own icon and taskbar entry. The **Install app** button in Studio's title bar uses the browser's install prompt.
+- **Install.** Chrome and Edge can install it as a desktop app with its own icon and taskbar entry. The **Install** button in Studio's toolbar (or File › Install Studio as an app) uses the browser's install prompt.
 - **Open from the terminal.** Press **F4**, use the code icon (`</>`) in the app rail, use **Aztex Studio** / **Install Studio as an app…** in the profile menu, use **Open Studio** in the Indicator menu, or use the chart's settings menu.
 - **Download page.** `/get-studio` is the download page. Servers answer `/studio` with the app itself.
 - **Live sync.** Terminal and Studio share one library through storage (`lib/sync/crossWindow.ts`). An indicator saved in Studio appears in the terminal's Indicator menu immediately, and **Show on chart** brings the terminal window forward.
-- **Own backtest symbol.** Studio keeps its own backtest symbol and timeframe (`aztex.studio.market`), so it never moves your chart.
+- **Own backtest symbol.** Studio keeps its own symbol and timeframe for previews and tests (`aztex.studio.market`), so it never moves your chart.
+
+**The editor** (`modules/studio/ide/`) follows MetaEditor's layout, in Aztex's look:
+
+- **Menu and toolbar** in one row: File / Edit / View / Run / Help; **New** (formula indicator, JavaScript indicator, strategy), **Save**, **Run**, **Test**, **ƒx** (insert a function), **Add to chart** / **Show on chart**; the market that previews and tests run on; Install, Terminal and theme.
+- **Navigator** (left): your indicators and strategies, and the examples (Keltner, Supertrend, Z-score, Stochastic RSI, Volume pressure, and four strategies). Search narrows everything; hover a document to copy or delete it (delete asks first).
+- **Documents in tabs.** A dot marks unsaved changes; closing an unsaved tab offers Save and close / Close without saving / Cancel. Open tabs and their drafts survive a reload (`stores/useStudioUi.ts`), so unsaved work isn't lost.
+- **Code editor** (`ide/CodeArea.tsx`): line numbers, colour-coded formulas and JavaScript (`lib/studio/highlight.ts`, unit-tested), the caret's line and any error line highlighted, Tab / Shift+Tab indent, Enter keeps indentation, Ctrl+/ comments script lines. Strategies show two editors: *Enter when* and *Exit when*.
+- **Properties** (right): name, language, where it draws (on the price / own pane), colour and script inputs, with a **live preview** of the indicator on the last 160 bars; for strategies, direction, take profit / stop loss, colour and the backtest at a glance.
+- **Toolbox** (bottom, resizable): **Problems** (click one to jump to its line and column), **Output** (run summary and `console.log`), **Tester** (stats, equity curve, trades), **Reference** (every function, searchable, with **Insert** at the caret) and **Journal** (saves, runs, tests, chart changes).
+- **Status bar:** state (Saved / Unsaved changes / errors / Running, with the pixel X working), caret line and column, language, market, fees, and toggles for the three panes.
+- **Welcome tab:** start a formula, a script or a strategy, open your library or an example, and the keyboard shortcuts: **Ctrl+S** save, **F7** (or F5, Ctrl+Enter) run, **Ctrl+F5** test, **Ctrl+/** comment, **F4** back to the terminal.
 
 ## Notifications (the bell)
 
@@ -289,7 +208,7 @@ Add it from **Window › News & events**, or open the **Research** template, whi
 
 ## Studio scripts (Level 2 indicators)
 
-Power users can write indicators in plain **JavaScript**. In **Studio → My indicators**, switch *Language* to **Script**, or start from one of the examples (Keltner, Supertrend, Z‑score, Stochastic RSI, Volume pressure). A script runs once over the whole candle history and draws with `plot()`. For per-candle logic, use `each((i, prev) => …)`.
+Power users can write indicators in plain **JavaScript**. In Studio choose **New › JavaScript indicator** (or switch *Language* in Properties), or open one of the examples (Keltner, Supertrend, Z‑score, Stochastic RSI, Volume pressure). A script runs once over the whole candle history and draws with `plot()`. For per-candle logic, use `each((i, prev) => …)`.
 
 ```js
 const len  = input('Length', 20, { min: 2, max: 200 });   // editable number
@@ -349,7 +268,7 @@ src/
     discovery/    Discovery page (Scanner · Explorer · Markets), scanner feed, filters, notification settings, market share, comparison
     community/    identity (X handle, friend code), contacts, chat with trade chips, forum
     otc/          RFQ with countdown, desks, blotter
-    studio/       Studio workspace (indicator library, strategy lab) + the /get-studio download page
+    studio/       Studio editor (ide/: Navigator, tabs, code editor, Properties, Toolbox) + the /get-studio download page
   studio/         Aztex Studio app shell (separate entry: studio.html), install prompt
   components/ui/  Panel, Segmented, NumericField, Toasts, DenseTable
   lib/

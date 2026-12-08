@@ -960,55 +960,129 @@ test.describe('Account features', () => {
 
   test('Studio: save a custom indicator, add it to the chart, backtest a strategy and plot its signals', async ({ page }) => {
     await page.goto('/studio.html');
+    await expect(page.getByTestId('studio-welcome')).toBeVisible();
+    await page.getByTestId('new-menu').click();
     await page.getByTestId('new-indicator').click();
     await page.getByTestId('ind-name').fill('Range %');
     await page.getByTestId('ind-formula').fill('(high - low) / close * 100 >');
-    await expect(page.getByTestId('ind-formula-error')).toBeVisible();
-    await expect(page.getByTestId('ind-save')).toBeDisabled();
+    // The mistake shows in Problems and the status bar; Save waits until it's fixed.
+    await expect(page.getByTestId('problem').first()).toContainText('line 1');
+    await expect(page.getByTestId('status-state')).toHaveText('1 error');
+    await expect(page.getByTestId('studio-save')).toBeDisabled();
     await page.getByTestId('ind-formula').fill('(high - low) / close * 100');
-    await page.getByTestId('ind-save').click();
+    await expect(page.getByTestId('no-problems')).toBeVisible();
+    await expect(page.getByTestId('formula-preview')).toBeVisible();
+    await page.getByTestId('studio-save').click();
     await expect(page.getByTestId('indicator-item').filter({ hasText: 'Range %' })).toBeVisible();
     await page.getByTestId('ind-add-chart').click();
 
-    await page.getByTestId('strategy-template').selectOption({ label: 'Donchian breakout' });
+    // A strategy from the examples, tested in the Tester.
+    await page.getByTestId('folder-Examples').click();
+    await page.getByTestId('example-Donchian breakout').click();
+    await page.getByTestId('studio-test').click();
     await expect(page.getByTestId('backtest-results')).toContainText('Net return');
-    // Studio is its own app: "Show on chart" brings the terminal forward (a new window here).
+    // Studio is its own app: "Show on chart" saves it and brings the terminal forward (a new window here).
     const [terminal] = await Promise.all([page.waitForEvent('popup'), page.getByTestId('strat-chart').click()]);
     await expect(terminal).toHaveURL(/\/terminal/);
     await expect(terminal.getByTestId('chart-strategy-chip')).toContainText('Donchian breakout');
     await expect(terminal.getByTestId('indicator-chip').filter({ hasText: 'Range %' })).toBeVisible();
     await expect(terminal.getByTestId('strategy-marker').first()).toBeAttached({ timeout: 8000 });
+    await expect(page.getByTestId('strategy-item').filter({ hasText: 'Donchian breakout' })).toContainText('on chart');
   });
   test('Studio scripts: sandboxed JavaScript indicator — preview, limits, errors, and on the chart', async ({ page }) => {
     await page.goto('/studio.html');
-    await page.getByTestId('new-indicator').click();
+    await page.getByTestId('folder-Examples').click();
+    await page.getByTestId('example-Z-score').click();
     await page.getByTestId('ind-name').fill('Z test');
-    await page.getByRole('group', { name: 'Indicator language' }).getByRole('button', { name: 'Script' }).click();
-    await page.getByTestId('script-template').selectOption({ label: 'Z-score' });
+    await page.getByTestId('toolbox-output').click();
     await expect(page.getByTestId('script-ok')).toContainText('1 plot', { timeout: 10000 });
     await expect(page.getByTestId('script-preview')).toBeVisible();
     await expect(page.getByTestId('script-inputs')).toContainText('Length');
+    const code = await page.getByTestId('ind-script').inputValue();
 
-    // No network inside the sandbox.
+    // No network inside the sandbox; the problem knows its line, and clicking it goes there.
     await page.getByTestId('ind-script').fill('plot(close)\nfetch("https://example.com")');
+    await page.getByTestId('toolbox-problems').click();
     await expect(page.getByTestId('script-error')).toContainText('fetch', { timeout: 10000 });
     await expect(page.getByTestId('script-error')).toContainText('line 2');
-    await expect(page.getByTestId('ind-save')).toBeDisabled();
+    await expect(page.getByTestId('studio-save')).toBeDisabled();
+    await page.getByTestId('script-error').click();
+    await expect(page.getByTestId('status-cursor')).toContainText('Ln 2');
 
     // Infinite loops are stopped; the page stays responsive.
     await page.getByTestId('ind-script').fill('while (true) {}');
     await expect(page.getByTestId('script-error')).toContainText('Time limit', { timeout: 10000 });
     await expect(page.getByTestId('ind-name')).toBeEditable();
 
-    await page.getByTestId('script-template').selectOption({ label: 'Z-score' });
+    await page.getByTestId('ind-script').fill(code);
+    await page.getByTestId('toolbox-output').click();
     await expect(page.getByTestId('script-ok')).toBeVisible({ timeout: 10000 });
-    await page.getByTestId('ind-save').click();
+    await page.getByTestId('studio-save').click();
     await expect(page.getByTestId('indicator-item').filter({ hasText: 'Z test' })).toBeVisible();
     await page.getByTestId('ind-add-chart').click();
 
     await page.goto('/terminal');
     await expect(page.getByTestId('indicator-chip').filter({ hasText: 'Z test' })).toBeVisible();
     await expect(page.getByTestId('osc-value').last()).toHaveText(/^-?\d+\.\d{2}$/, { timeout: 10000 });
+  });
+  test('Studio editor: tabs keep unsaved work, Ctrl+S saves, functions insert at the caret, problems jump to their line', async ({ page }) => {
+    await page.goto('/studio.html');
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('/studio.html');
+    await expect(page.getByTestId('studio-welcome')).toBeVisible();
+    // Documents open as tabs.
+    await page.getByTestId('indicator-item').filter({ hasText: 'EMA spread' }).click();
+    await page.getByTestId('strategy-item').filter({ hasText: 'RSI mean reversion' }).click();
+    await expect(page.getByTestId('studio-tab')).toHaveCount(3);
+    await expect(page.getByTestId('strat-name')).toHaveValue('RSI mean reversion');
+
+    // An edit marks the tab unsaved, and survives a reload.
+    await page.getByTestId('strat-entry').fill('cross_over(rsi(close, 14), 25)');
+    await expect(page.locator('.ide-tab.on')).toHaveClass(/dirty/);
+    await expect(page.getByTestId('status-state')).toHaveText('Unsaved changes');
+    await page.reload();
+    await expect(page.getByTestId('strat-entry')).toHaveValue('cross_over(rsi(close, 14), 25)');
+    await page.getByTestId('strat-entry').click();
+    await page.keyboard.press('Control+s');
+    await expect(page.locator('.ide-tab.on')).not.toHaveClass(/dirty/);
+    await expect(page.getByTestId('status-state')).toHaveText('Saved');
+
+    // Insert a function at the caret from the Reference.
+    await page.getByTestId('strat-exit').fill('close > ');
+    await page.getByTestId('toolbox-reference').click();
+    await page.getByTestId('insert-sma(series, n)').click();
+    await expect(page.getByTestId('strat-exit')).toHaveValue('close > sma(close, 20)');
+
+    // A broken rule: its problem jumps to the line.
+    await page.getByTestId('strat-exit').fill('close >\n  sma(close, )');
+    await page.getByTestId('toolbox-problems').click();
+    await expect(page.getByTestId('problem')).toContainText('Exit rule · line 2');
+    await page.getByTestId('problem').click();
+    await expect(page.getByTestId('status-cursor')).toContainText('Ln 2');
+
+    // Closing an unsaved tab asks first.
+    await page.locator('.ide-tab.on').getByTestId('tab-close').click();
+    await expect(page.getByTestId('close-confirm')).toBeVisible();
+    await page.getByTestId('discard').click();
+    await expect(page.getByTestId('studio-tab')).toHaveCount(2);
+    await page.getByTestId('toolbox-journal').click();
+    await expect(page.getByTestId('journal')).toContainText('Saved “RSI mean reversion”');
+
+    // The Navigator searches examples too; panels hide and come back.
+    await page.getByTestId('nav-search').fill('supert');
+    await expect(page.getByTestId('example-Supertrend')).toBeVisible();
+    await expect(page.getByTestId('indicator-item')).toHaveCount(0);
+    await page.getByTestId('toggle-nav').click();
+    await expect(page.getByTestId('studio-navigator')).toHaveCount(0);
+    await page.getByTestId('menu-view').click();
+    await page.getByTestId('menu-view-nav').click();
+    await expect(page.getByTestId('studio-navigator')).toBeVisible();
+    // F7 runs; the Journal records it.
+    await page.getByTestId('nav-search').fill('');
+    await page.getByTestId('indicator-item').filter({ hasText: 'Keltner' }).click();
+    await page.keyboard.press('F7');
+    await expect(page.getByTestId('toolbox-output')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('script-ok')).toBeVisible({ timeout: 10000 });
   });
   test('News window: live headlines with symbol tags, linked-symbol filter, listings and funding strip, calendar', async ({ page }) => {
     await freshTerminal(page);
@@ -1544,10 +1618,11 @@ test.describe('Chart windows, layouts & apps', () => {
     await expect(studio.getByTestId('studio-install')).toBeVisible();
 
     // Save an indicator in Studio → it's in the terminal's Indicator menu without reloading.
+    await studio.getByTestId('new-menu').click();
     await studio.getByTestId('new-indicator').click();
     await studio.getByTestId('ind-name').fill('Cross-window');
     await studio.getByTestId('ind-formula').fill('close - open');
-    await studio.getByTestId('ind-save').click();
+    await studio.getByTestId('studio-save').click();
     await page.bringToFront();
     await page.locator('[data-testid="chart-window"][data-focused="true"]').getByTestId('add-indicator').click();
     await expect(page.getByTestId('my-indicator').filter({ hasText: 'Cross-window' })).toBeVisible();
